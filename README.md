@@ -2,7 +2,7 @@
 
 把英文论文 PDF 变成中文 Markdown，**公式还是公式、图片还在原位、表格不散架**。
 
-给 Windows 上不懂命令行的人用：把仓库链接复制给 AI ，之后只跟 AI 说话（Claude Code / Codex / Cursor / Gemini CLI / DSH / WorkBuddy / 豆包工作等都行）。
+给 Windows 上不懂命令行的人用：把仓库链接复制给 AI ，之后只跟 AI 说话（WorkBuddy / 豆包工作 / Deepseek Harness / Codex / Claude Code 等都行）。
 
 > **适用平台：Windows 10 / 11（x64）。** 本项目由 `.cmd` 启动器 + 嵌入式 Windows Python +
 > MinerU 的 Windows 基础包（DirectML / Vulkan）组成，**不支持 macOS 和 Linux**。
@@ -11,7 +11,7 @@
 
 ## 让 AI 帮你装（不想碰命令行就选这个）
 
-复制这一句，发给能执行本机命令的 AI（Claude Code / Codex / DSH / WorkBuddy / 豆包工作等桌面客户端）：
+复制这一句，发给能执行本机命令的 AI（WorkBuddy、豆包工作、Deepseek Harness、Codex、Claude Code 等桌面客户端）：
 
 > 安装 https://github.com/Hyp3rY/paper2zh
 
@@ -99,7 +99,7 @@ qa.json          自动检查结果
 
 | 工具 | 读取位置 |
 |---|---|
-| DSH / Codex / Cursor / Gemini CLI | `~\.agents\skills\paper2zh` |
+| DSH / Codex | `~\.agents\skills\paper2zh` |
 | Claude Code | `~\.claude\skills\paper2zh` |
 | WorkBuddy 国服 | `~\.workbuddy\skills\paper2zh` |
 | WorkBuddy 国际服 | `~\.workbuddy-ai\skills\paper2zh` |
