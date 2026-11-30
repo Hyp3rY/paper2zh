@@ -169,16 +169,14 @@ def make_image_renderer():
         if width <= 0:
             width = 0.8
         if expand and width < COLUMN_FIGURE_RATIO:
-            pixels = EXPANDED_IMAGE_PX
-            style = ' style="max-width:100%;height:auto"'
+            cap = f"min(100%,{EXPANDED_IMAGE_PX}px)"
         else:
-            pixels = int(round(width * PAGE_WIDTH_PX))
-            pixels = max(MIN_IMAGE_PX, min(MAX_IMAGE_PX, pixels))
-            style = ""
-        pixels = max(MIN_IMAGE_PX, min(MAX_IMAGE_PX, pixels))
+            cap = "100%"
+        style = (f' style="width:auto;max-width:{cap};'
+                 'max-height:min(42vh,420px);height:auto"')
         # alt 留空：图注里常带 $…$ 与「图 3」这类引用，
         # 塞进 alt 会被公式/引用闸门重复计数（实测 fig 29→32、行内 $ 90→92）。
-        return f'<img src="{_html.escape(source, quote=True)}" width="{pixels}"{style} alt="">'
+        return f'<img src="{_html.escape(source, quote=True)}"{style} alt="">'
 
     return renderer
 
@@ -227,7 +225,7 @@ def _grid_html(cells: list[dict]) -> str:
         label = _html.escape(cell.get("label", ""), quote=True)
         src = _html.escape(cell["src"], quote=True)
         parts.append('<div style="text-align:center;min-width:0">')
-        parts.append(f'<img src="{src}" style="width:100%;max-width:480px;height:auto" alt="">')
+        parts.append(f'<img src="{src}" style="width:auto;max-width:100%;max-height:min(38vh,380px);height:auto" alt="">')
         if label:
             parts.append(f'<div style="font-size:90%;color:#555;margin-top:2px">{label}</div>')
         parts.append("</div>")
