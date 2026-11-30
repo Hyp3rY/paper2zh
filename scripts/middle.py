@@ -211,6 +211,30 @@ def _visual_bbox(block: Any) -> tuple[float, float, float, float] | None:
         return None
 
 
+GREEK = {
+    "Delta": "Δ", "delta": "δ", "alpha": "α", "beta": "β", "gamma": "γ",
+    "rho": "ρ", "mu": "μ", "omega": "ω", "sigma": "σ", "lambda": "λ",
+    "theta": "θ", "phi": "φ", "psi": "ψ", "circ": "°", "times": "×",
+    "cdot": "·", "infty": "∞", "leq": "≤", "geq": "≥", "approx": "≈",
+}
+
+
+def _label_plain(text: str) -> str:
+    """把子图注里的简单 LaTeX 转成可读 Unicode；只用于网格标签。"""
+    text = text.replace("$", "").strip()
+    text = re.sub(r"\\[a-zA-Z]+", lambda m: GREEK.get(m.group(0)[1:], m.group(0)[1:]), text)
+    text = text.replace("{", "").replace("}", "")
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _label_suffix(text: str) -> tuple[str, str]:
+    """拆出开头的 (a) 和后面的说明。"""
+    match = re.match(r"^[（(]\s*([a-zA-Z])\s*[)）]\s*(.*)$", text.strip())
+    if not match:
+        return "", _label_plain(text)
+    return match.group(1).lower(), _label_plain(match.group(2))
+
+
 def _grid_html(cells: list[dict]) -> str:
     """把同页、同一图组的子图排成响应式网格。
 
@@ -230,7 +254,8 @@ def _grid_html(cells: list[dict]) -> str:
     if any(cell.get("label") for cell in ordered):
         for index, cell in enumerate(ordered):
             if index < 26:
-                cell["label"] = f"({chr(ord('a') + index)})"
+                _, suffix = _label_suffix(cell.get("label", ""))
+                cell["label"] = f"({chr(ord('a') + index)})" + (f" {suffix}" if suffix else "")
 
     cols = max(len(row) for row in rows) if rows else 1
     # 半屏 600px 左右时，3 列仍能保持 3 列；更窄才自然回落。
@@ -349,9 +374,8 @@ def detect_figure_grids(reference) -> dict[tuple[int, int], dict]:
                         break
                     label = ""
                     for text in _caption_texts(block):
-                        match = re.match(r"^[（(]\s*([a-zA-Z])\s*[)）]", text.strip())
-                        if match:
-                            label = f"({match.group(1)})"
+                        if re.match(r"^[（(]\s*[a-zA-Z]\s*[)）]", text.strip()):
+                            label = _label_plain(text)
                             break
                     cells.append({
                         "src": src,
