@@ -183,6 +183,14 @@ def make_image_renderer():
 
 
 SUBFIGURE_RE = re.compile(r"^[（(]\s*[a-zA-Z0-9]{1,3}\s*[)）]$")
+SUBFIGURE_PREFIX_RE = re.compile(r"^[（(]\s*[a-zA-Z]\s*[)）]")
+
+
+def _looks_like_subfigure(label: str) -> bool:
+    text = label.strip()
+    if not text or "Fig" in text or "图 " in text or "图." in text:
+        return False
+    return bool(SUBFIGURE_PREFIX_RE.match(text))
 
 
 def _is_subfigure_caption(item: Any) -> bool:
@@ -205,83 +213,103 @@ def _visual_bbox(block: Any) -> tuple[float, float, float, float] | None:
 
 
 def _grid_html(cells: list[dict]) -> str:
-    """把「同一页、成行成列」的子图排成表格，保持原文的 (a)(b) / (c)(d) 布局。"""
+    """把同页、空间上相邻的子图排成响应式网格。
+
+    宽屏自动 2–4 列，窄屏自动落成单列；不写死像素宽度。
+    """
     import html as _html
 
-    rows: list[list[dict]] = []
-    for cell in sorted(cells, key=lambda item: (item["top"], item["left"])):
-        if rows and abs(cell["top"] - rows[-1][0]["top"]) <= 0.02:
-            rows[-1].append(cell)
-        else:
-            rows.append([cell])
-
-    parts = ["<table>"]
-    for row in rows:
-        parts.append("<tr>")
-        for cell in sorted(row, key=lambda item: item["left"]):
-            width = max(MIN_IMAGE_PX, min(MAX_IMAGE_PX, int(round(cell["width"] * PAGE_WIDTH_PX))))
-            label = _html.escape(cell["label"], quote=True)
-            parts.append(
-                f'<td align="center" valign="top">'
-                f'<img src="{_html.escape(cell["src"], quote=True)}" width="{width}" alt="">'
-                f'<br>{label}</td>'
-            )
-        parts.append("</tr>")
-    parts.append("</table>")
+    cells = sorted(cells, key=lambda item: (item["top"], item["left"]))
+    parts = ['<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));'
+             'gap:10px;align-items:start;justify-content:center">']
+    for cell in cells:
+        label = _html.escape(cell.get("label", ""), quote=True)
+        src = _html.escape(cell["src"], quote=True)
+        parts.append('<div style="text-align:center;min-width:0">')
+        parts.append(f'<img src="{src}" style="width:100%;height:auto" alt="">')
+        if label:
+            parts.append(f'<div style="font-size:90%;color:#555;margin-top:2px">{label}</div>')
+        parts.append("</div>")
+    parts.append("</div>")
     return "".join(parts)
 
 
-def detect_figure_grids(reference) -> dict[tuple[int, int], dict]:
-    """用**原文**模型识别多子图组，返回 {(page_idx, block_index): {...}}。
+def _bbox_of(block) -> tuple[float, float, float, float] | None:
+    bbox = getattr(block, "bbox", None)
+    if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
+        return None
+    try:
+        return tuple(float(value) for value in bbox)  # type: ignore[return-value]
+    except (TypeError, ValueError):
+        return None
 
-    必须基于原文：译文可能把 `(a)` 写成「子图（a）」，拿译文去认会漏。
+
+def _bbox_close(a, b, gap: float = 0.025) -> bool:
+    """两个图块是否属于同一组：横向或纵向间距不超过一页的 2.5%。"""
+    ax1, ay1, ax2, ay2 = a
+    bx1, by1, bx2, by2 = b
+    dx = max(bx1 - ax2, ax1 - bx2, 0.0)
+    dy = max(by1 - ay2, ay1 - by2, 0.0)
+    return dx <= gap and dy <= gap
+
+
+def detect_figure_grids(reference) -> dict[tuple[int, int], dict]:
+    """按原页面的 bbox 识别多子图组。
+
+    只处理连续图片块；用间距聚类，兼容双栏、2×2、3×3 等排布。
+    同一组只在最后一个块输出一次 HTML 网格，前面的块输出空串。
     """
     plan: dict[tuple[int, int], dict] = {}
     for page in reference.pages:
         blocks = list(page.blocks or [])
         index = 0
         while index < len(blocks):
-            block = blocks[index]
-            if getattr(block, "type", None) not in {"image", "chart"}:
+            if getattr(blocks[index], "type", None) not in {"image", "chart"}:
                 index += 1
                 continue
             members: list[tuple[int, Any]] = []
             cursor = index
-            while cursor < len(blocks):
-                candidate = blocks[cursor]
-                if getattr(candidate, "type", None) not in {"image", "chart"}:
-                    break
-                captions = [item for item in (candidate.content or [])
-                            if getattr(item, "type", None) in {"image_caption", "chart_caption"}]
-                if not any(_is_subfigure_caption(item) for item in captions):
-                    break
-                if members:
-                    # 这一张同时带着「上一幅图的整图图注」+ `(a)`，且后面还有子图：
-                    # 它是下一幅图的第一张，不是本组的成员。
-                    has_main = any(
-                        not _is_subfigure_caption(item)
-                        and len(build_source(spans_of(item) or [])[0].strip()) > 8
-                        for item in captions)
-                    nxt = blocks[cursor + 1] if cursor + 1 < len(blocks) else None
-                    next_sub = (
-                        nxt is not None
-                        and getattr(nxt, "type", None) in {"image", "chart"}
-                        and any(_is_subfigure_caption(item) for item in (nxt.content or []))
-                    )
-                    if has_main and next_sub:
-                        break
-                members.append((cursor, candidate))
+            while cursor < len(blocks) and getattr(blocks[cursor], "type", None) in {"image", "chart"}:
+                members.append((cursor, blocks[cursor]))
                 cursor += 1
-            if len(members) >= 2:
-                cells: list[dict] = []
-                for _, member in members:
-                    bbox = _visual_bbox(member)
-                    src = _image_source(member)
+
+            # 用 bbox 间距做并查集聚类
+            parent = list(range(len(members)))
+
+            def find(i: int) -> int:
+                while parent[i] != i:
+                    parent[i] = parent[parent[i]]
+                    i = parent[i]
+                return i
+
+            for i in range(len(members)):
+                for j in range(i + 1, len(members)):
+                    a = _bbox_of(members[i][1])
+                    b = _bbox_of(members[j][1])
+                    if a is None or b is None:
+                        continue
+                    if _bbox_close(a, b):
+                        ri, rj = find(i), find(j)
+                        if ri != rj:
+                            parent[rj] = ri
+
+            groups: dict[int, list[int]] = {}
+            for i in range(len(members)):
+                groups.setdefault(find(i), []).append(i)
+
+            for positions in groups.values():
+                if len(positions) < 2:
+                    continue
+                cells = []
+                for position in positions:
+                    block = members[position][1]
+                    bbox = _bbox_of(block)
+                    src = _image_source(block)
                     if bbox is None or not src:
                         cells = []
                         break
                     label = ""
-                    for item in member.content or []:
+                    for item in block.content or []:
                         if _is_subfigure_caption(item):
                             label, _ = build_source(spans_of(item) or [])
                             break
@@ -292,13 +320,16 @@ def detect_figure_grids(reference) -> dict[tuple[int, int], dict]:
                         "top": bbox[1],
                         "width": max(bbox[2] - bbox[0], 0.05),
                     })
-                if cells:
-                    grid = _grid_html(cells)
-                    for offset, (member_index, _) in enumerate(members):
-                        plan[(page.page_idx, member_index)] = {
-                            "html": grid if offset == len(members) - 1 else "",
-                        }
-            index = max(cursor, index + 1)
+                if not cells:
+                    continue
+                html = _grid_html(cells)
+                last = max(positions)
+                for position in positions:
+                    block_index = members[position][0]
+                    plan[(page.page_idx, block_index)] = {
+                        "html": html if position == last else "",
+                    }
+            index = cursor
     return plan
 
 
@@ -551,7 +582,7 @@ def prepare_image_layout(mj, *, reference=None, enabled: bool = True):
             text, _ = build_source(spans_of(item) or [])
             label = text.strip()
             # 子图注：`(a)` 或短标签；总图注（Figure 7 …）保留
-            if _is_subfigure_caption(item) or len(label) <= 8:
+            if _is_subfigure_caption(item) or _looks_like_subfigure(label) or len(label) <= 8:
                 continue
             kept.append(item)
         block.content = kept

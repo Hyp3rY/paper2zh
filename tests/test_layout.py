@@ -34,6 +34,17 @@ class MarkdownFigureWidthTest(unittest.TestCase):
         self.assertIn('width="635"', html)
         self.assertNotIn("max-width:100%", html)
 
+    def test_grid_is_responsive_and_keeps_labels(self):
+        html = middle._grid_html([
+            {"src": "a.jpg", "label": "(a)", "left": 0.1, "top": 0.1, "width": 0.3},
+            {"src": "b.jpg", "label": "(b)", "left": 0.5, "top": 0.1, "width": 0.3},
+        ])
+        self.assertIn("display:grid", html)
+        self.assertIn("minmax(300px,1fr)", html)
+        self.assertIn("width:100%", html)
+        self.assertIn("(a)", html)
+        self.assertIn("(b)", html)
+
 
 class WordFigureLayoutTest(unittest.TestCase):
     def test_consecutive_images_become_table(self):
