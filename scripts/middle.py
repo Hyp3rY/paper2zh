@@ -212,14 +212,13 @@ def _visual_bbox(block: Any) -> tuple[float, float, float, float] | None:
 
 
 def _grid_html(cells: list[dict]) -> str:
-    """把同页、空间上相邻的子图排成响应式网格。
+    """把同页、同一图组的子图排成响应式网格。
 
-    宽屏自动 2–4 列，窄屏自动落成单列；不写死像素宽度。
+    先按 top 分行、行内按 left 排；列数沿用原图（3×3 不会被压成 2 列），
+    有 (a)(b) 标签时按行优先重新编号，避免 MinerU 把标签挂错图。
     """
     import html as _html
 
-    # 先按 top 分行，再在行内按 left 排；不能直接按 top 排，
-    # 否则同一行的 0.001 坐标差会把 (a)(b) 换位。
     rows: list[list[dict]] = []
     for cell in sorted(cells, key=lambda item: item["top"]):
         if rows and abs(cell["top"] - rows[-1][0]["top"]) <= 0.02:
@@ -228,13 +227,22 @@ def _grid_html(cells: list[dict]) -> str:
             rows.append([cell])
     ordered = [cell for row in rows for cell in sorted(row, key=lambda item: item["left"])]
 
-    parts = ['<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));'
+    if any(cell.get("label") for cell in ordered):
+        for index, cell in enumerate(ordered):
+            if index < 26:
+                cell["label"] = f"({chr(ord('a') + index)})"
+
+    cols = max(len(row) for row in rows) if rows else 1
+    # 半屏 600px 左右时，3 列仍能保持 3 列；更窄才自然回落。
+    min_px = max(160, 520 // max(cols, 1))
+    parts = [f'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax({min_px}px,1fr));'
              'gap:10px;align-items:start;justify-content:center;max-width:1000px;margin:0 auto">']
     for cell in ordered:
         label = _html.escape(cell.get("label", ""), quote=True)
         src = _html.escape(cell["src"], quote=True)
         parts.append('<div style="text-align:center;min-width:0">')
-        parts.append(f'<img src="{src}" style="width:auto;max-width:100%;max-height:min(38vh,380px);height:auto" alt="">')
+        parts.append(f'<img src="{src}" style="width:auto;max-width:100%;'
+                     'max-height:min(38vh,380px);height:auto" alt="">')
         if label:
             parts.append(f'<div style="font-size:90%;color:#555;margin-top:2px">{label}</div>')
         parts.append("</div>")
