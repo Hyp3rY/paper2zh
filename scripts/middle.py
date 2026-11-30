@@ -319,13 +319,19 @@ def detect_figure_grids(reference) -> dict[tuple[int, int], dict]:
                     continue
                 main = _has_main_caption(block)
                 sub = _has_sub_caption(block)
+                has_main = any(_has_main_caption(member) for _, member in run[start:position])
                 if main and sub and position + 1 < len(run):
                     # 这一张同时带着上一幅图的整图图注和下一幅图的 (a)：
                     # 它是下一幅图的第一张，不能并进当前组。
                     segments.append(run[start:position])
                     start = position
+                elif main and not sub and has_main:
+                    # 连续两张各自带整图图注（如 Fig.7、Fig.8）：
+                    # 第二张开始新的一组，不能并排成一张。
+                    segments.append(run[start:position])
+                    start = position
                 elif main and not sub:
-                    # 整图图注没有子图注：当前图到此结束。
+                    # 当前组只有这一张主图注：到这里结束。
                     segments.append(run[start:position + 1])
                     start = position + 1
             if start < len(run):
