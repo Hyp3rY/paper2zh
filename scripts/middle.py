@@ -126,6 +126,7 @@ MAX_IMAGE_PX = 760
 # 720px 是给宽屏的上限，避免在 2K/4K 屏上大得离谱。
 COLUMN_FIGURE_RATIO = 0.70
 EXPANDED_IMAGE_PX = 720
+GRID_IMAGE_MAX_PX = 480
 
 
 def _image_source(block: Any) -> str:
@@ -226,7 +227,7 @@ def _grid_html(cells: list[dict]) -> str:
         label = _html.escape(cell.get("label", ""), quote=True)
         src = _html.escape(cell["src"], quote=True)
         parts.append('<div style="text-align:center;min-width:0">')
-        parts.append(f'<img src="{src}" style="width:100%;height:auto" alt="">')
+        parts.append(f'<img src="{src}" style="width:100%;max-width:480px;height:auto" alt="">')
         if label:
             parts.append(f'<div style="font-size:90%;color:#555;margin-top:2px">{label}</div>')
         parts.append("</div>")
