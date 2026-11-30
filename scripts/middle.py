@@ -218,10 +218,19 @@ def _grid_html(cells: list[dict]) -> str:
     """
     import html as _html
 
-    cells = sorted(cells, key=lambda item: (item["top"], item["left"]))
+    # 先按 top 分行，再在行内按 left 排；不能直接按 top 排，
+    # 否则同一行的 0.001 坐标差会把 (a)(b) 换位。
+    rows: list[list[dict]] = []
+    for cell in sorted(cells, key=lambda item: item["top"]):
+        if rows and abs(cell["top"] - rows[-1][0]["top"]) <= 0.02:
+            rows[-1].append(cell)
+        else:
+            rows.append([cell])
+    ordered = [cell for row in rows for cell in sorted(row, key=lambda item: item["left"])]
+
     parts = ['<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));'
              'gap:10px;align-items:start;justify-content:center;max-width:1000px;margin:0 auto">']
-    for cell in cells:
+    for cell in ordered:
         label = _html.escape(cell.get("label", ""), quote=True)
         src = _html.escape(cell["src"], quote=True)
         parts.append('<div style="text-align:center;min-width:0">')

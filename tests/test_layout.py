@@ -45,6 +45,7 @@ class MarkdownFigureWidthTest(unittest.TestCase):
         self.assertIn("max-height:min(38vh,380px)", html)
         self.assertIn("(a)", html)
         self.assertIn("(b)", html)
+        self.assertLess(html.find("(a)"), html.find("(b)"))
 
 
 class WordFigureLayoutTest(unittest.TestCase):
