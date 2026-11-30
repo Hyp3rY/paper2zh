@@ -26,12 +26,12 @@ def _image_block(left: float, right: float):
 class MarkdownFigureWidthTest(unittest.TestCase):
     def test_half_column_expands_with_cap(self):
         html = middle.make_image_renderer()(_image_block(0.1, 0.5))
-        self.assertIn("max-width:min(100%,480px)", html)
+        self.assertIn("max-width:min(100%,max(480px,45vw))", html)
         self.assertIn("max-height:min(42vh,420px)", html)
 
     def test_full_width_stays_proportional(self):
         html = middle.make_image_renderer()(_image_block(0.1, 0.9))
-        self.assertIn("max-width:100%", html)
+        self.assertIn("width:100%", html)
         self.assertIn("max-height:min(42vh,420px)", html)
 
     def test_grid_is_responsive_and_keeps_labels(self):
@@ -43,6 +43,7 @@ class MarkdownFigureWidthTest(unittest.TestCase):
         self.assertIn("repeat(2,minmax(0,1fr))", html)
         self.assertIn("width:100%", html)
         self.assertIn("max-height:min(38vh,380px)", html)
+        self.assertIn("max-width:min(100%,640px)", html)
         self.assertIn("(a)", html)
         self.assertIn("(b)", html)
         self.assertLess(html.find("(a)"), html.find("(b)"))

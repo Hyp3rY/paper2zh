@@ -172,8 +172,8 @@ def make_image_renderer():
             cap = f"min(100%,{EXPANDED_IMAGE_PX}px)"
         else:
             cap = "100%"
-        style = (f' style="width:auto;max-width:{cap};'
-                 'max-height:min(42vh,420px);height:auto"')
+        style = (f' style="width:100%;max-width:min(100%,max(480px,45vw));'
+                 'max-height:min(42vh,420px);object-fit:contain;height:auto"')
         # alt 留空：图注里常带 $…$ 与「图 3」这类引用，
         # 塞进 alt 会被公式/引用闸门重复计数（实测 fig 29→32、行内 $ 90→92）。
         return f'<img src="{_html.escape(source, quote=True)}"{style} alt="">'
@@ -235,13 +235,13 @@ def _grid_html(cells: list[dict]) -> str:
     cols = max(len(row) for row in rows) if rows else 1
     # 半屏 600px 左右时，3 列仍能保持 3 列；更窄才自然回落。
     parts = [f'<div style="display:grid;grid-template-columns:repeat({cols},minmax(0,1fr));'
-             'gap:10px;align-items:start;justify-content:center;max-width:1000px;margin:0 auto">']
+             'gap:10px;align-items:start;justify-content:center;max-width:1400px;margin:0 auto">']
     for cell in ordered:
         label = _html.escape(cell.get("label", ""), quote=True)
         src = _html.escape(cell["src"], quote=True)
         parts.append('<div style="text-align:center;min-width:0">')
-        parts.append(f'<img src="{src}" style="width:auto;max-width:100%;'
-                     'max-height:min(38vh,380px);height:auto" alt="">')
+        parts.append(f'<img src="{src}" style="width:100%;max-width:min(100%,640px);'
+                     'max-height:min(38vh,380px);object-fit:contain;height:auto" alt="">')
         if label:
             parts.append(f'<div style="font-size:90%;color:#555;margin-top:2px">{label}</div>')
         parts.append("</div>")
