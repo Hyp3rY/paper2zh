@@ -253,11 +253,32 @@ def _bbox_close(a, b, gap: float = 0.025) -> bool:
     return dx <= gap and dy <= gap
 
 
-def detect_figure_grids(reference) -> dict[tuple[int, int], dict]:
-    """按原页面的 bbox 识别多子图组。
+def _caption_texts(block: Any) -> list[str]:
+    texts = []
+    for item in block.content or []:
+        if getattr(item, "type", None) not in {"image_caption", "chart_caption"}:
+            continue
+        text, _ = build_source(spans_of(item) or [])
+        texts.append(text.strip())
+    return texts
 
-    只处理连续图片块；用间距聚类，兼容双栏、2×2、3×3 等排布。
-    同一组只在最后一个块输出一次 HTML 网格，前面的块输出空串。
+
+def _has_main_caption(block: Any) -> bool:
+    return any(len(text) > 8 and not _looks_like_subfigure(text)
+               for text in _caption_texts(block))
+
+
+def _has_sub_caption(block: Any) -> bool:
+    return any(_looks_like_subfigure(text) or
+               (len(text) <= 8 and text.startswith(("(", "（")))
+               for text in _caption_texts(block))
+
+
+def detect_figure_grids(reference) -> dict[tuple[int, int], dict]:
+    """按原页面的图注边界识别多子图组。
+
+    连续图片块先按「整图图注」切段；同一段内的 (a)(b)(c) 子图合成
+    一个响应式网格。这样 4.2.1 那种 2×3、3×3 的图不会被图注拆成两半。
     """
     plan: dict[tuple[int, int], dict] = {}
     for page in reference.pages:
@@ -267,55 +288,51 @@ def detect_figure_grids(reference) -> dict[tuple[int, int], dict]:
             if getattr(blocks[index], "type", None) not in {"image", "chart"}:
                 index += 1
                 continue
-            members: list[tuple[int, Any]] = []
+
+            run: list[tuple[int, Any]] = []
             cursor = index
             while cursor < len(blocks) and getattr(blocks[cursor], "type", None) in {"image", "chart"}:
-                members.append((cursor, blocks[cursor]))
+                run.append((cursor, blocks[cursor]))
                 cursor += 1
 
-            # 用 bbox 间距做并查集聚类
-            parent = list(range(len(members)))
+            segments: list[list[tuple[int, Any]]] = []
+            start = 0
+            for position, (_, block) in enumerate(run):
+                if position == start:
+                    continue
+                main = _has_main_caption(block)
+                sub = _has_sub_caption(block)
+                if main and sub and position + 1 < len(run):
+                    # 这一张同时带着上一幅图的整图图注和下一幅图的 (a)：
+                    # 它是下一幅图的第一张，不能并进当前组。
+                    segments.append(run[start:position])
+                    start = position
+                elif main and not sub:
+                    # 整图图注没有子图注：当前图到此结束。
+                    segments.append(run[start:position + 1])
+                    start = position + 1
+            if start < len(run):
+                segments.append(run[start:])
 
-            def find(i: int) -> int:
-                while parent[i] != i:
-                    parent[i] = parent[parent[i]]
-                    i = parent[i]
-                return i
-
-            for i in range(len(members)):
-                for j in range(i + 1, len(members)):
-                    a = _bbox_of(members[i][1])
-                    b = _bbox_of(members[j][1])
-                    if a is None or b is None:
-                        continue
-                    if _bbox_close(a, b):
-                        ri, rj = find(i), find(j)
-                        if ri != rj:
-                            parent[rj] = ri
-
-            groups: dict[int, list[int]] = {}
-            for i in range(len(members)):
-                groups.setdefault(find(i), []).append(i)
-
-            for positions in groups.values():
-                if len(positions) < 2:
+            for segment in segments:
+                if len(segment) < 2:
                     continue
                 cells = []
-                for position in positions:
-                    block = members[position][1]
+                for _, block in segment:
                     bbox = _bbox_of(block)
                     src = _image_source(block)
                     if bbox is None or not src:
                         cells = []
                         break
                     label = ""
-                    for item in block.content or []:
-                        if _is_subfigure_caption(item):
-                            label, _ = build_source(spans_of(item) or [])
+                    for text in _caption_texts(block):
+                        match = re.match(r"^[（(]\s*([a-zA-Z])\s*[)）]", text.strip())
+                        if match:
+                            label = f"({match.group(1)})"
                             break
                     cells.append({
                         "src": src,
-                        "label": label.strip(),
+                        "label": label,
                         "left": bbox[0],
                         "top": bbox[1],
                         "width": max(bbox[2] - bbox[0], 0.05),
@@ -323,11 +340,12 @@ def detect_figure_grids(reference) -> dict[tuple[int, int], dict]:
                 if not cells:
                     continue
                 html = _grid_html(cells)
-                last = max(positions)
-                for position in positions:
-                    block_index = members[position][0]
+                last_index = max(index for index, _ in segment)
+                group_key = f"{page.page_idx}:{index}:{last_index}"
+                for block_index, _ in segment:
                     plan[(page.page_idx, block_index)] = {
-                        "html": html if position == last else "",
+                        "html": html if block_index == last_index else "",
+                        "group": group_key,
                     }
             index = cursor
     return plan
@@ -581,7 +599,6 @@ def prepare_image_layout(mj, *, reference=None, enabled: bool = True):
                 continue
             text, _ = build_source(spans_of(item) or [])
             label = text.strip()
-            # 子图注：`(a)` 或短标签；总图注（Figure 7 …）保留
             if _is_subfigure_caption(item) or _looks_like_subfigure(label) or len(label) <= 8:
                 continue
             kept.append(item)
