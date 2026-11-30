@@ -234,8 +234,7 @@ def _grid_html(cells: list[dict]) -> str:
 
     cols = max(len(row) for row in rows) if rows else 1
     # 半屏 600px 左右时，3 列仍能保持 3 列；更窄才自然回落。
-    min_px = max(160, 520 // max(cols, 1))
-    parts = [f'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax({min_px}px,1fr));'
+    parts = [f'<div style="display:grid;grid-template-columns:repeat({cols},minmax(0,1fr));'
              'gap:10px;align-items:start;justify-content:center;max-width:1000px;margin:0 auto">']
     for cell in ordered:
         label = _html.escape(cell.get("label", ""), quote=True)
@@ -280,7 +279,9 @@ def _caption_texts(block: Any) -> list[str]:
 
 
 def _has_main_caption(block: Any) -> bool:
-    return any(len(text) > 8 and not _looks_like_subfigure(text)
+    # 只认真正的整图图注；OCR 偶尔吞掉 (d) 前缀，
+    # 不能把 "\Delta u - D_y=0.5R" 这种长标签误判成主图注。
+    return any(re.search(r"(?:Fig\.?|Figure|图)\s*\d+", text, re.I)
                for text in _caption_texts(block))
 
 

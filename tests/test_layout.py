@@ -40,7 +40,7 @@ class MarkdownFigureWidthTest(unittest.TestCase):
             {"src": "b.jpg", "label": "(b)", "left": 0.5, "top": 0.1, "width": 0.3},
         ])
         self.assertIn("display:grid", html)
-        self.assertIn("minmax(260px,1fr)", html)
+        self.assertIn("repeat(2,minmax(0,1fr))", html)
         self.assertIn("width:100%", html)
         self.assertIn("max-height:min(38vh,380px)", html)
         self.assertIn("(a)", html)
