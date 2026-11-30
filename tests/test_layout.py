@@ -26,7 +26,7 @@ def _image_block(left: float, right: float):
 class MarkdownFigureWidthTest(unittest.TestCase):
     def test_half_column_expands_with_cap(self):
         html = middle.make_image_renderer()(_image_block(0.1, 0.5))
-        self.assertIn('width="720"', html)
+        self.assertIn('width="480"', html)
         self.assertIn("max-width:100%", html)
 
     def test_full_width_stays_proportional(self):
@@ -40,7 +40,7 @@ class MarkdownFigureWidthTest(unittest.TestCase):
             {"src": "b.jpg", "label": "(b)", "left": 0.5, "top": 0.1, "width": 0.3},
         ])
         self.assertIn("display:grid", html)
-        self.assertIn("minmax(300px,1fr)", html)
+        self.assertIn("minmax(280px,1fr)", html)
         self.assertIn("width:100%", html)
         self.assertIn("max-width:480px", html)
         self.assertIn("(a)", html)

@@ -125,7 +125,7 @@ MAX_IMAGE_PX = 760
 # 双栏论文里的半栏图，在单栏 Markdown 里放大到接近正文宽；
 # 720px 是给宽屏的上限，避免在 2K/4K 屏上大得离谱。
 COLUMN_FIGURE_RATIO = 0.70
-EXPANDED_IMAGE_PX = 720
+EXPANDED_IMAGE_PX = 480
 GRID_IMAGE_MAX_PX = 480
 
 
@@ -221,8 +221,8 @@ def _grid_html(cells: list[dict]) -> str:
     import html as _html
 
     cells = sorted(cells, key=lambda item: (item["top"], item["left"]))
-    parts = ['<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));'
-             'gap:10px;align-items:start;justify-content:center">']
+    parts = ['<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));'
+             'gap:10px;align-items:start;justify-content:center;max-width:1000px;margin:0 auto">']
     for cell in cells:
         label = _html.escape(cell.get("label", ""), quote=True)
         src = _html.escape(cell["src"], quote=True)
