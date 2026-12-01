@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated_at": "2026-12-01T11:07:01Z",
+ "generated_at": "2026-12-01T11:10:37Z",
  "ok": true,
  "gates": {
   "formula": {
@@ -48,8 +48,8 @@
   "language": {
    "ok": true,
    "latin": 3,
-   "cjk": 3396,
-   "ratio": 0.00088261253309797,
+   "cjk": 3420,
+   "ratio": 0.0008764241893076249,
    "offenders": []
   }
  },

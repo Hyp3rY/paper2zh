@@ -139,7 +139,7 @@ STOPWORDS = {
     "each", "both", "other", "only", "very", "will", "would", "could", "should", "does",
     "did", "one", "two", "three", "all", "any", "how", "who", "what", "about", "above",
     "after", "before", "due", "since", "upon", "via", "per", "well", "also", "been",
-    "being", "between", "during", "through", "without", "these", "those", "such",
+    "being", "between", "during", "through", "without", "these", "those", "such", "of",
 }
 
 
@@ -169,14 +169,18 @@ PHRASE_STOP = STOPWORDS | {
     "decrease", "effect", "case", "time", "due", "after", "before", "during",
     "between", "within", "under", "over", "about", "into", "through",
 }
+PHRASE_STOP = PHRASE_STOP - {"of"}
 GENERIC_WORDS = {
     "complete", "corresponding", "upper", "lower", "main", "four", "range",
+    "particular", "considering", "indeed", "show", "found", "higher", "performed",
+    "obtained", "result", "results", "performance", "different", "various",
+    "effective", "effects", "angle", "attack",
     "ranges", "whereas", "conditions", "condition", "calculations", "calculation",
     "various", "different", "similar", "large", "small", "high", "low", "good",
     "strong", "weak", "significant", "slightly", "approximately", "nearly",
     "shown", "given", "following", "previous", "next", "total", "overall",
 }
-WORD_RE = re.compile(r"[A-Za-z][A-Za-z\-]{2,}")
+WORD_RE = re.compile(r"[A-Za-z][A-Za-z\-]{1,}")
 
 
 def extract_terms(workdir: Path, top: int = 80) -> list[dict]:
@@ -214,6 +218,7 @@ def extract_terms(workdir: Path, top: int = 80) -> list[dict]:
                     continue
                 if len(set(seq)) < 2:
                     continue
+                seq = [_singular(token) for token in seq]
                 phrase = " ".join(seq)
                 if phrase in seen:
                     continue

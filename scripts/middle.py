@@ -438,14 +438,43 @@ GLOSSARY_VARIANTS = {
     "angle of attack": ["攻角"],
     "wake": ["尾流"],
     "penalty": ["惩罚"],
+    "vertical separation": ["垂向间距", "垂直间距", "垂向距离", "垂直距离"],
+    "vertical separation distance": ["垂向间距", "垂直间距", "垂向距离", "垂直距离"],
+    "vertical distance": ["垂向间距", "垂直间距", "垂向距离", "垂直距离"],
+    "tilting angle of attack": ["倾转迎角", "倾转角", "迎角"],
+    "tilting angle": ["倾转迎角", "倾转角", "迎角"],
 }
+TAIL_WORDS = {"distance", "separation", "angle", "length", "coefficient"}
+
+
+def _term_keys(term: str) -> list[str]:
+    key = term.lower().replace("-", " ")
+    keys = [key]
+    words = key.split()
+    if words and words[-1] in TAIL_WORDS and len(words) > 1:
+        keys.append(" ".join(words[:-1]))
+    return keys
+
+
+def _term_in_source(term: str, source_norm: str) -> bool:
+    for key in _term_keys(term):
+        if re.search(rf"\b{re.escape(key)}(?:s|es)?\b", source_norm, re.I):
+            return True
+    return False
+
+
+def _term_variants(term: str) -> list[str]:
+    variants: list[str] = []
+    for key in _term_keys(term):
+        variants.extend(GLOSSARY_VARIANTS.get(key, []))
+    return list(dict.fromkeys(variants))
 
 
 def glossary_replacements(glossary: dict[str, str]) -> dict[str, str]:
     """术语表 + 常见变体 → 规范译法。"""
     replacements: dict[str, str] = {}
     for term, canonical in glossary.items():
-        for variant in GLOSSARY_VARIANTS.get(term.lower().replace("-", " "), []):
+        for variant in _term_variants(term):
             if variant and variant != canonical:
                 replacements[variant] = canonical
     for term, canonical in glossary.items():
@@ -483,11 +512,9 @@ def enforce_glossary(mj, glossary: dict[str, str], reference=None) -> int:
         for term, canonical in glossary.items():
             if not canonical:
                 continue
-            term_norm = term.replace("-", " ")
-            if not re.search(rf"\b{re.escape(term_norm)}\b", source_norm, re.I):
+            if not _term_in_source(term, source_norm):
                 continue
-            variant_key = term.lower().replace("-", " ")
-            for variant in GLOSSARY_VARIANTS.get(variant_key, []):
+            for variant in _term_variants(term):
                 if variant == canonical:
                     continue
                 for span in spans:
@@ -517,7 +544,7 @@ def enforce_glossary(mj, glossary: dict[str, str], reference=None) -> int:
     # 表格单元格不在 text span 里，单独对表格 HTML 做同样的替换
     replacements: dict[str, str] = {}
     for term, canonical in glossary.items():
-        for variant in GLOSSARY_VARIANTS.get(term.lower().replace("-", " "), []):
+        for variant in _term_variants(term):
             if variant != canonical:
                 replacements[variant] = canonical
     for term, canonical in glossary.items():
