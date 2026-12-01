@@ -33,7 +33,7 @@ class ContinuationLookaheadTest(unittest.TestCase):
 class AuthorLineValidationTest(unittest.TestCase):
     def test_author_line_may_stay_unchanged(self):
         item = {"uid": "p0b11", "kind": "paragraph", "formulas": [],
-                "source": "Alex Zanotti ∗, Alessandro Velo, Chiara Pepe"}
+                "source": "A. Example ∗, B. Sample, C. Demo"}
         self.assertEqual(translate.validate_unit(item, item["source"]), [])
 
     def test_plain_english_still_fails(self):
