@@ -40,6 +40,7 @@ CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 # ISSN/ISBN/DOI 这类「标识符 + 编号」本来就没有可译的词，原样保留应放行
 IDENTIFIER_RE = re.compile(r"^(?:ISSN(?:-L)?|ISBN|DOI|ORCID|PMID|PMC|arXiv|NCT|ISO|IEC)\b", re.I)
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+AUTHOR_RE = re.compile(r"∗|\*|\b[A-Z]\.\s*[A-Z][a-z]+")
 
 
 # ---------------------------------------------------------------- 读写
@@ -338,9 +339,11 @@ def validate_unit(unit: dict, zh: str) -> list[str]:
     )
     identifier_like = bool(IDENTIFIER_RE.match(source.strip()))
     email_like = bool(EMAIL_RE.search(source))
+    author_like = bool(AUTHOR_RE.search(source))
     if not CJK_RE.search(zh) and not (acronym_cell and zh == source.strip()) and not label_like \
             and not (identifier_like and zh == source.strip()) \
             and not (email_like and (zh == source.strip() or EMAIL_RE.search(zh))) \
+            and not (author_like and zh == source.strip()) \
             and not math_like:
         problems.append("译文里没有任何中文")
     if "```" in zh or zh.startswith("#"):
@@ -517,10 +520,20 @@ def command_local(workdir: Path, base_url: str, model: str, limit: int,
     paths.say(f"[本地] 模型 {model} @ {base_url}；本次 {len(batch)} 段，剩 {len(pending)} 段")
     accepted: list[str] = []
     rejected: list[tuple[str, str]] = []
+    needs_agent: list[dict] = []
+    fail_path = workdir / ".local-fails.json"
+    try:
+        fails = json.loads(fail_path.read_text(encoding="utf-8")) if fail_path.is_file() else {}
+    except (OSError, json.JSONDecodeError):
+        fails = {}
     started = time.time()
 
     for index, row in enumerate(batch, start=1):
         uid = row["uid"]
+        if int(fails.get(uid, 0)) >= 3:
+            needs_agent.append({"uid": uid, "reason": "连续 3 次校验失败，转 agent 修"})
+            paths.say(f"[本地] {index}/{len(batch)} {uid} 跳过：已连续失败 3 次")
+            continue
         unit = all_units.get(uid, row)
         source = str(unit.get("source", ""))
         scoped = {term: value for term, value in glossary.items()
@@ -553,6 +566,7 @@ def command_local(workdir: Path, base_url: str, model: str, limit: int,
 
         if problems:
             rejected.append((uid, "；".join(problems)))
+            fails[uid] = int(fails.get(uid, 0)) + 1
             paths.say(f"[本地] {index}/{len(batch)} {uid} 退回：{problems[0][:100]}")
             continue
 
@@ -565,24 +579,32 @@ def command_local(workdir: Path, base_url: str, model: str, limit: int,
             "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         }])
         accepted.append(uid)
+        fails.pop(uid, None)
         speed = float(stats.get("tokens_per_second") or 0)
         paths.say(f"[本地] {index}/{len(batch)} {uid} ok（{speed:.0f} tok/s）")
         paths.write_progress(workdir, "translate", "翻译", done_count + len(accepted), total,
                              f"[翻译] 已翻 {done_count + len(accepted)}/{total} 段（本地模型）")
 
     elapsed = time.time() - started
+    try:
+        fail_path.write_text(json.dumps(fails, ensure_ascii=False, indent=1), encoding="utf-8")
+        (workdir / ".local-needs-agent.json").write_text(
+            json.dumps(needs_agent, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError:
+        pass
     remaining = len(pending) - len(accepted)
     paths.say(f"[本地] 完成：收下 {len(accepted)} 段，退回 {len(rejected)} 段，"
               f"剩 {remaining} 段，用时 {elapsed:.1f}s")
-    summary = {"ok": not rejected, "accepted": len(accepted),
+    summary = {"ok": not rejected and not needs_agent, "accepted": len(accepted),
                "rejected": [{"uid": uid, "reason": reason} for uid, reason in rejected],
+               "needs_agent": needs_agent,
                "remaining": remaining, "model": model, "elapsed_sec": round(elapsed, 1)}
     if out_path is not None:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     if json_out:
         print(json.dumps(summary, ensure_ascii=False, indent=1))
-    return paths.EXIT_OK if not rejected else paths.EXIT_QA_FAILED
+    return paths.EXIT_OK if not rejected and not needs_agent else paths.EXIT_QA_FAILED
 
 
 def command_apply(workdir: Path, file_path: Path, json_out: bool = False,

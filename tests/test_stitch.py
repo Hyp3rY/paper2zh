@@ -58,6 +58,24 @@ class StitchEquationTest(unittest.TestCase):
         self.assertIn("一句话被切成两半", first.content[0].content)
         self.assertEqual(last.content, [])
 
+    def test_image_between_text_fragments_is_kept(self):
+        first = text_block("A sentence that is cut ")
+        image = SimpleNamespace(type="image", content=[])
+        last = text_block("in two.")
+        model = SimpleNamespace(
+            pages=[SimpleNamespace(page_idx=0, blocks=[first, image, last])]
+        )
+
+        merged = merge.stitch_continuations(
+            model,
+            {"p0b0": "一句话被切", "p0b2": "成两半。"},
+            bilingual=False,
+        )
+
+        self.assertEqual(merged, 1)
+        self.assertIs(model.pages[0].blocks[1], image)
+        self.assertEqual(last.content, [])
+
 
 if __name__ == "__main__":
     unittest.main()

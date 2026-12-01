@@ -1046,11 +1046,20 @@ def _mark_continuations(units: list[Unit]) -> None:
     实测：分页处常把一句话切成两段，翻译时如果不提示，
     agent 会把两半当成两个独立段落翻，读起来断裂。
     """
+    # 图注、表头、表注、脚注会插在句子中间；判断续句时必须跳过去。
+    SKIP_KINDS = {"caption", "table_cell", "footnote"}
     for index, unit in enumerate(units[:-1]):
-        nxt = units[index + 1]
-        if unit.kind != "paragraph" or nxt.kind != "paragraph":
+        if unit.kind != "paragraph":
             continue
         if TERMINAL_RE.search(unit.source):
+            continue
+        j = index + 1
+        while j < len(units) and units[j].kind in SKIP_KINDS:
+            j += 1
+        if j >= len(units):
+            continue
+        nxt = units[j]
+        if nxt.kind != "paragraph":
             continue
         if not re.match(r"[a-z]", nxt.source):
             continue

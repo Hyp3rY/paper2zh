@@ -186,6 +186,48 @@ def english_residue(md: str, glossary: dict[str, str]) -> dict[str, float]:
     return {"latin": latin, "cjk": cjk, "ratio": (latin / total) if total else 0.0}
 
 
+SENTENCE_END_RE = re.compile(r"[。！？!?；;.…:：]\s*$")
+SENTENCE_EXCEPTION_RE = re.compile(
+    r"^(关键词|关键字|Key\s*words|摘要|Abstract|作者|Author)|"
+    r"(大学|学院|研究所|实验室|街|路|号|邮编|@|https?://)",
+    re.I,
+)
+
+
+def sentence_offenders(zh_mj, limit: int = 8) -> list[str]:
+    """找正文里明显没说完的段落。
+
+    保守规则：只查 paragraph；有中文、长度 >= 30、结尾没有句末标点，
+    且不是关键词/作者/机构地址这类天然无句号的段落。
+    """
+    found: list[str] = []
+    block_order = list(middle.iter_blocks(zh_mj))
+    next_type: dict[str, str] = {}
+    for index, (page_idx, block_index, _) in enumerate(block_order[:-1]):
+        next_type[f"p{page_idx}b{block_index}"] = getattr(block_order[index + 1][2], "type", "")
+    for unit in middle.iter_units(zh_mj):
+        if unit.kind != "paragraph":
+            continue
+        plain = strip_math(unit.source).strip()
+        if len(plain) < 30 or not CJK_RE.search(plain):
+            continue
+        if SENTENCE_END_RE.search(plain):
+            continue
+        base = unit.uid.split("#", 1)[0]
+        if next_type.get(base) in {"equation", "image", "chart", "table"}:
+            # 后面紧接公式/图/表：中文常用逗号或「如下」引出，不是断句
+            continue
+        if SENTENCE_EXCEPTION_RE.search(plain):
+            continue
+        if plain.endswith(("）", ")", "]", "】")):
+            continue
+        tail = plain[-28:].replace("\n", " ")
+        found.append(f"{unit.uid}（…{tail}）")
+        if len(found) >= limit:
+            break
+    return found
+
+
 def language_offenders(zh_mj, glossary: dict[str, str], limit: int = 5) -> list[str]:
     """找出真正残留英文的段落编号，别只丢一个百分比让人自己猜。"""
     offenders: list[tuple[int, str]] = []
@@ -381,6 +423,13 @@ def main(argv: list[str]) -> int:
         detail_text = f"，可疑段落：{'；'.join(cite_units)}" if cite_units else "（未能定位到具体段落）"
         issues.append(f"交叉引用次数变了：{diff}{detail_text}")
     gates["citation"] = {"ok": cite_ok, "source": src_cites, "zh": zh_cites, "uids": cite_units}
+
+    # ---- 句子完整性
+    sentence_hits = sentence_offenders(zh_mj) if zh_mj is not None else []
+    sentence_ok = not sentence_hits
+    if not sentence_ok:
+        issues.append("正文有未完结段落：" + "；".join(sentence_hits))
+    gates["sentence"] = {"ok": sentence_ok, "count": len(sentence_hits)}
 
     # ---- 语言
     glossary = read_glossary(workdir)

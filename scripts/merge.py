@@ -113,9 +113,12 @@ def stitch_continuations(mj, translations: dict[str, str], *, bilingual: bool,
             if getattr(next_block, "type", None) in (middle.SKIP_BLOCK_TYPES | {"header"}):
                 cursor += 1
                 continue
-            # 不要跨公式/图片/表格拼接文本块：否则前面的文本会被合成一大段，
-            # 公式反而被挤到整段之后。
-            if getattr(next_block, "type", None) not in {"text", "caption"}:
+            # 图注、图片、表格可以夹在两句之间；跳过它们找下一段正文。
+            # 公式仍然必须断开，否则公式会被挤到整段之后。
+            if getattr(next_block, "type", None) in {"image", "chart", "table", "caption"}:
+                cursor += 1
+                continue
+            if getattr(next_block, "type", None) != "text":
                 break
             next_source = _paragraph_source(next_block, sources, (next_page, next_index))
             if not next_source:
