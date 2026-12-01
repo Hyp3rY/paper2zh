@@ -34,6 +34,11 @@ class MarkdownFigureWidthTest(unittest.TestCase):
         self.assertIn("width:100%", html)
         self.assertIn("max-height:min(42vh,420px)", html)
 
+    def test_label_keeps_subscripts(self):
+        html = middle._label_html("(a) d_y = 0, α_P = 15°")
+        self.assertIn("d<sub>y</sub>", html)
+        self.assertIn("α<sub>P</sub>", html)
+
     def test_grid_is_responsive_and_keeps_labels(self):
         html = middle._grid_html([
             {"src": "a.jpg", "label": "(a)", "left": 0.1, "top": 0.1, "width": 0.3},

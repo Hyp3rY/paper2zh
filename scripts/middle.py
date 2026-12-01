@@ -224,6 +224,9 @@ def _label_plain(text: str) -> str:
     text = text.replace("$", "").strip()
     text = re.sub(r"\\[a-zA-Z]+", lambda m: GREEK.get(m.group(0)[1:], m.group(0)[1:]), text)
     text = text.replace("{", "").replace("}", "")
+    text = text.replace("^°", "°")
+    text = re.sub(r"(?<![A-Za-z])dy(?![A-Za-z])", "d_y", text)
+    text = re.sub(r"(?<![A-Za-z])α[pP](?![A-Za-z])", "α_P", text)
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -235,7 +238,19 @@ def _label_suffix(text: str) -> tuple[str, str]:
     return match.group(1).lower(), _label_plain(match.group(2))
 
 
-def _grid_html(cells: list[dict]) -> str:
+def _label_html(text: str) -> str:
+    """子图标签转 HTML：保留下标/上标。"""
+    import html as _html
+
+    escaped = _html.escape(text, quote=True)
+    escaped = re.sub(r"_\{([^{}]+)\}", r"<sub>\1</sub>", escaped)
+    escaped = re.sub(r"_([A-Za-z0-9]+)", r"<sub>\1</sub>", escaped)
+    escaped = re.sub(r"\^\{([^{}]+)\}", r"<sup>\1</sup>", escaped)
+    escaped = re.sub(r"\^([0-9]+)", r"<sup>\1</sup>", escaped)
+    return escaped
+
+
+def _grid_html(cells: list[dict], captions: dict[str, str] | None = None) -> str:
     """把同页、同一图组的子图排成响应式网格。
 
     先按 top 分行、行内按 left 排；列数沿用原图（3×3 不会被压成 2 列），
@@ -251,18 +266,24 @@ def _grid_html(cells: list[dict]) -> str:
             rows.append([cell])
     ordered = [cell for row in rows for cell in sorted(row, key=lambda item: item["left"])]
 
-    if any(cell.get("label") for cell in ordered):
+    if captions or any(cell.get("label") for cell in ordered):
         for index, cell in enumerate(ordered):
-            if index < 26:
+            if index >= 26:
+                continue
+            letter = chr(ord('a') + index)
+            suffix = (captions or {}).get(letter, "")
+            if not suffix:
                 _, suffix = _label_suffix(cell.get("label", ""))
-                cell["label"] = f"({chr(ord('a') + index)})" + (f" {suffix}" if suffix else "")
+            if not suffix:
+                suffix = cell.get("fallback", "")
+            cell["label"] = f"({letter})" + (f" {suffix}" if suffix else "")
 
     cols = max(len(row) for row in rows) if rows else 1
     # 半屏 600px 左右时，3 列仍能保持 3 列；更窄才自然回落。
     parts = [f'<div style="display:grid;grid-template-columns:repeat({cols},minmax(0,1fr));'
              'gap:10px;align-items:start;justify-content:center;max-width:1400px;margin:0 auto">']
     for cell in ordered:
-        label = _html.escape(cell.get("label", ""), quote=True)
+        label = _label_html(cell.get("label", ""))
         src = _html.escape(cell["src"], quote=True)
         parts.append('<div style="text-align:center;min-width:0">')
         parts.append(f'<img src="{src}" style="width:100%;max-width:min(100%,640px);'
@@ -377,16 +398,28 @@ def detect_figure_grids(reference) -> dict[tuple[int, int], dict]:
                         if re.match(r"^[（(]\s*[a-zA-Z]\s*[)）]", text.strip()):
                             label = _label_plain(text)
                             break
+                    fallback = ""
+                    for text in _caption_texts(block):
+                        if "Fig" not in text and "图" not in text:
+                            fallback = _label_plain(text)
+                            break
                     cells.append({
                         "src": src,
                         "label": label,
+                        "fallback": fallback,
                         "left": bbox[0],
                         "top": bbox[1],
                         "width": max(bbox[2] - bbox[0], 0.05),
                     })
                 if not cells:
                     continue
-                html = _grid_html(cells)
+                captions: dict[str, str] = {}
+                for _, block in segment:
+                    for text in _caption_texts(block):
+                        letter, suffix = _label_suffix(text)
+                        if letter and suffix:
+                            captions.setdefault(letter, suffix)
+                html = _grid_html(cells, captions)
                 last_index = max(index for index, _ in segment)
                 group_key = f"{page.page_idx}:{index}:{last_index}"
                 for block_index, _ in segment:
