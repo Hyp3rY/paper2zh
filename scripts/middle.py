@@ -281,6 +281,27 @@ def _label_suffix(text: str) -> tuple[str, str]:
     return match.group(1).lower(), _label_plain(match.group(2))
 
 
+def _label_caption_text(text: str, bilingual: bool = False) -> str:
+    """双语的图注单元是「English\n\n中文」，标签合并成中文 / English。"""
+    if not bilingual:
+        return text
+    if "\n\n" in text:
+        first, last = text.split("\n\n", 1)
+        first_letter, first_suffix = _label_suffix(first)
+        last_letter, last_suffix = _label_suffix(last)
+        if first_letter and first_letter == last_letter:
+            return f"({first_letter}) {last_suffix} / {first_suffix}"
+        return last if last_letter else text
+    # rebuild_spans 可能把两段压成同一行：`(a) English (a) 中文`
+    match = re.match(
+        r"^\s*[（(]([a-zA-Z])[)）]\s*(.*?)\s*[（(]\1[)）]\s*(.*)$",
+        text, re.S,
+    )
+    if match:
+        return f"({match.group(1)}) {match.group(3)} / {match.group(2)}"
+    return text
+
+
 def _label_html(text: str) -> str:
     """子图标签转 HTML：保留下标/上标。"""
     import html as _html
@@ -422,7 +443,7 @@ def _has_sub_caption(block: Any) -> bool:
                for text in _caption_texts(block))
 
 
-def detect_figure_grids(reference, label_reference=None) -> dict[tuple[int, int], dict]:
+def detect_figure_grids(reference, label_reference=None, bilingual_labels=False) -> dict[tuple[int, int], dict]:
     """按原页面的图注边界识别多子图组。
 
     连续图片块先按「整图图注」切段；同一段内的 (a)(b)(c) 子图合成
@@ -492,11 +513,13 @@ def detect_figure_grids(reference, label_reference=None) -> dict[tuple[int, int]
                     label_block = label_blocks.get((page.page_idx, block_index), block)
                     label = ""
                     for text in _caption_texts(label_block):
+                        text = _label_caption_text(text, bilingual_labels)
                         if re.match(r"^[（(]\s*[a-zA-Z]\s*[)）]", text.strip()):
                             label = _label_plain(text)
                             break
                     fallback = ""
                     for text in _caption_texts(label_block):
+                        text = _label_caption_text(text, bilingual_labels)
                         if "Fig" not in text and "图" not in text:
                             fallback = _label_plain(text)
                             break
@@ -514,6 +537,7 @@ def detect_figure_grids(reference, label_reference=None) -> dict[tuple[int, int]
                 for block_index, block in segment:
                     label_block = label_blocks.get((page.page_idx, block_index), block)
                     for text in _caption_texts(label_block):
+                        text = _label_caption_text(text, bilingual_labels)
                         letter, suffix = _label_suffix(text)
                         if letter and suffix:
                             captions.setdefault(letter, suffix)
@@ -772,7 +796,8 @@ def relocate_main_captions(mj) -> int:
     return moved
 
 
-def prepare_image_layout(mj, *, reference=None, label_reference=None, enabled: bool = True):
+def prepare_image_layout(mj, *, reference=None, label_reference=None,
+                         bilingual_labels: bool = False, enabled: bool = True):
     """把原文识别出的多子图组套到目标模型上；返回 (renderer, 统计)。
 
     两处坑：
@@ -784,7 +809,9 @@ def prepare_image_layout(mj, *, reference=None, label_reference=None, enabled: b
     if not enabled:
         return renderer, stats
 
-    plan = detect_figure_grids(reference if reference is not None else mj, label_reference=label_reference)
+    plan = detect_figure_grids(
+        reference if reference is not None else mj,
+        label_reference=label_reference, bilingual_labels=bilingual_labels)
     if not plan:
         return renderer, stats
 

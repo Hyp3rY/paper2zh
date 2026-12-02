@@ -528,7 +528,7 @@ def main(argv: list[str]) -> int:
     middle.relocate_main_captions(bilingual_mj)
     bi_renderer, _ = middle.prepare_image_layout(
         bilingual_mj, reference=middle.load_middle(middle_path),
-        label_reference=label_mj, enabled=grid_enabled)
+        label_reference=bilingual_mj, bilingual_labels=True, enabled=grid_enabled)
     bilingual_md = middle.render_markdown(bilingual_mj, image_renderer=bi_renderer)
     bilingual_md, _ = middle.replace_terms_in_text(bilingual_md, md_replacements)
     bilingual_md = github_safe_math(bilingual_md)
