@@ -318,6 +318,16 @@ def _label_suffix(text: str) -> tuple[str, str]:
     return match.group(1).lower(), _label_plain(match.group(2))
 
 
+def _label_equivalent(left: str, right: str) -> bool:
+    """判断中英标签是否只是排版差异；相同则不要显示两遍。"""
+    def norm(value: str) -> str:
+        value = re.sub(r"\s+", "", str(value))
+        value = value.replace("$", "").replace("\\", "")
+        return value.casefold()
+
+    return bool(left and right and norm(left) == norm(right))
+
+
 def _label_caption_text(text: str, bilingual: bool = False) -> str:
     """双语的图注单元是「English\n\n中文」，标签合并成中文 / English。"""
     if not bilingual:
@@ -327,8 +337,8 @@ def _label_caption_text(text: str, bilingual: bool = False) -> str:
         first_letter, first_suffix = _label_suffix(first)
         last_letter, last_suffix = _label_suffix(last)
         if first_letter and first_letter == last_letter:
-            if first_suffix == last_suffix:
-                return f"({first_letter}) {first_suffix}"
+            if _label_equivalent(first_suffix, last_suffix):
+                return f"({first_letter}) {last_suffix}"
             return f"({first_letter}) {last_suffix} / {first_suffix}"
         return last if last_letter else text
     # rebuild_spans 可能把两段压成同一行：`(a) English (a) 中文`
@@ -337,7 +347,10 @@ def _label_caption_text(text: str, bilingual: bool = False) -> str:
         text, re.S,
     )
     if match:
-        return f"({match.group(1)}) {match.group(3)} / {match.group(2)}"
+        left, right = match.group(2), match.group(3)
+        if _label_equivalent(left, right):
+            return f"({match.group(1)}) {right}"
+        return f"({match.group(1)}) {right} / {left}"
     return text
 
 
