@@ -40,6 +40,21 @@ class GlossaryTailTest(unittest.TestCase):
 
 
 class TermsPhraseTest(unittest.TestCase):
+    def test_angle_of_attack_phrase_keeps_of(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workdir = Path(tmp)
+            units = [
+                {"page": 0, "source": "The angle of attack is measured at the inlet."},
+                {"page": 1, "source": "The angle of attack changes with the flap."},
+            ]
+            (workdir / seg.CHUNKS_FILE).write_text(
+                json.dumps({"chunks": [{"units": units}]}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            terms = [item["en"] for item in seg.extract_terms(workdir, top=50)]
+            self.assertIn("angle of attack", terms)
+            self.assertNotIn("angle attack", terms)
+
     def test_phrase_keeps_of(self):
         with tempfile.TemporaryDirectory() as tmp:
             workdir = Path(tmp)

@@ -198,7 +198,7 @@ GENERIC_WORDS = {
     "complete", "corresponding", "upper", "lower", "main", "four", "range",
     "particular", "considering", "indeed", "show", "found", "higher", "performed",
     "obtained", "result", "results", "performance", "different", "various",
-    "effective", "effects", "angle", "attack",
+    "effective", "effects",
     "ranges", "whereas", "conditions", "condition", "calculations", "calculation",
     "various", "different", "similar", "large", "small", "high", "low", "good",
     "strong", "weak", "significant", "slightly", "approximately", "nearly",
