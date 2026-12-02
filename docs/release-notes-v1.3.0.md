@@ -45,3 +45,11 @@ Focuses on output readability and large-paper workflow.
 - Row-level subfigure labels; duplicate fallback labels fixed.
 - Institution addresses are not rewritten as authors.
 - Glossary variants moved to optional `glossary_variants.json`; no paper-specific terms in code.
+
+
+## 下载
+
+| 文件 | 大小 | SHA256 |
+|---|---|---|
+| `paper2zh-v1.3.0-win-x64-lite.zip` | 12.6 MB | `47A0F3D78A7DF1C0550F30687996768CD1217F49C0A0AA612F6CC9EA91348B21` |
+| `paper2zh-v1.3.0-win-x64-full.zip` | 1.94 GB | `077F2EAC21B6F31E52AAEB7F9DEFC9B0C402DCADE2973435087CD4E205E37C74` |
