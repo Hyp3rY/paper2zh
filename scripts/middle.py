@@ -296,8 +296,8 @@ def _grid_html(cells: list[dict], captions: dict[str, str] | None = None) -> str
             suffix = (captions or {}).get(letter, "")
             if not suffix:
                 _, suffix = _label_suffix(cell.get("label", ""))
-            if not suffix:
-                suffix = cell.get("fallback", "")
+            if not suffix and cell.get("fallback"):
+                _, suffix = _label_suffix(cell["fallback"])
             cell["label"] = f"({letter})" + (f" {suffix}" if suffix else "")
 
     cols = max(len(row) for row in rows) if rows else 1
@@ -323,8 +323,8 @@ def _grid_html(cells: list[dict], captions: dict[str, str] | None = None) -> str
             suffix = (captions or {}).get(letter, "")
             if not suffix and row:
                 _, suffix = _label_suffix(row[0].get("label", ""))
-            if not suffix and row:
-                suffix = row[0].get("fallback", "")
+            if not suffix and row and row[0].get("fallback"):
+                _, suffix = _label_suffix(row[0]["fallback"])
             label = f"({letter})" + (f" {suffix}" if suffix else "")
             parts.append(
                 f'<div style="grid-column:1/-1;text-align:center;font-size:90%;'
