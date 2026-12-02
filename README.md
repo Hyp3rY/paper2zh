@@ -48,15 +48,24 @@ qa.json          自动检查结果
 
 [示例 PDF](samples/demo-paper/demo-paper.pdf) ·
 [在线版 中英对照.md](samples/demo-paper/翻译结果/demo-paper/中英对照.md) ·
-[本地 9B 版](samples/demo-paper/翻译结果/demo-paper-local/中英对照.md) ·
 [样本说明与复现步骤](samples/demo-paper/README.md)
 
-![原 PDF / 在线 / 本地对比](samples/demo-paper/preview-comparison.webp)
+![原 PDF / 在线版对比](samples/demo-paper/preview-comparison-online.webp)
 
 ![图与公式细节](samples/demo-paper/preview-detail.webp)
 
-> 两份译文都通过了公式、图片、表格、引用、句子完整、语言六项质检。
-> 在线版 77 段一次收齐；本地 9B 首轮退回 2 段（把 Unicode 数学符号改成了 `$...$`），补交后通过。
+> 译文通过了公式、图片、表格、引用、句子完整、语言六项质检；77 段一次收齐。
+
+### 复杂排版压力测试
+
+另一篇 3 页合成论文，专门压测多子图、行级标签、符号表和数据表：
+
+[示例 PDF](samples/complex-demo/complex-demo.pdf) ·
+[中文版](samples/complex-demo/翻译结果/complex-demo/中文版.md) ·
+[中英对照](samples/complex-demo/翻译结果/complex-demo/中英对照.md) ·
+[样本说明](samples/complex-demo/README.md)
+
+![复杂排版：九面板与行级子图](samples/complex-demo/preview-showcase.webp)
 
 ## 项目背景
 
