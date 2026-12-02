@@ -401,6 +401,10 @@ def main(argv: list[str]) -> int:
                     )
             if mismatch:
                 detail["mismatches"] = len(mismatch)
+                detail["uids"] = [
+                    src_uid for (src_uid, left), (_, right)
+                    in zip(src_latex, zh_latex) if left != right
+                ]
                 issues.append(
                     f"{len(mismatch)} 个公式的 LaTeX 与原文不一致：" + "；".join(mismatch[:5])
                     + ("…（还有更多）" if len(mismatch) > 5 else "")
@@ -466,13 +470,47 @@ def main(argv: list[str]) -> int:
         issues.append(f"译文里英文残留 {residue['ratio']:.1%}，超过 5% 上限。可疑段落：{hint}")
     gates["language"] = {"ok": language_ok, **residue, "offenders": offenders}
 
+    # 给在线模型一张有限的修复清单：全文检查 0 次，只修失败闸门/uid。
+    priorities = {
+        "formula": 0, "image": 0, "table": 0, "citation": 0,
+        "sentence": 1, "language": 2,
+    }
+    repair_plan: list[dict] = []
+    issue_uids: set[str] = set()
+    for gate_name, priority in priorities.items():
+        gate = gates.get(gate_name, {})
+        if gate.get("ok", True):
+            continue
+        uids = [str(uid) for uid in gate.get("uids", []) if str(uid).strip()]
+        if gate_name == "language":
+            uids = [str(uid) for uid in gate.get("offenders", []) if str(uid).strip()]
+        issue_uids.update(uids)
+        repair_plan.append({
+            "priority": priority,
+            "gate": gate_name,
+            "count": gate.get("count", gate.get("mismatches", 1)),
+            "uids": uids,
+            "note": (
+                "全部修，不设段数上限" if priority == 0
+                else "只修这些 uid；假阳性先记录，不要改译文" if gate_name == "sentence"
+                else "只修具体 offenders，不做风格润色"
+            ),
+        })
+    repair_plan.sort(key=lambda item: (item["priority"], item["gate"]))
     payload = {
         "schema": 1,
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "ok": not issues,
         "gates": gates,
         "issues": issues,
-        "issue_uids": sentence_uids,
+        "issue_uids": sorted(issue_uids) if issue_uids else sentence_uids,
+        "repair_plan": repair_plan,
+        "review_budget": {
+            "full_text_review": 0,
+            "max_rounds": 2,
+            "per_uid_fix_limit": 2,
+            "rule": "只修 repair_plan 的失败项；qa.json ok 立即停止",
+        },
         "notes": notes,
     }
     (workdir / "qa.json").write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
