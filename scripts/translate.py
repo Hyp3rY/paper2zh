@@ -93,17 +93,41 @@ def read_glossary(workdir: Path) -> dict[str, str]:
     return terms
 
 
+def read_no_translate(workdir: Path) -> list[str]:
+    """读取 no_translate.csv：每行一个不该翻译的术语/型号/软件名。"""
+    path = workdir / "no_translate.csv"
+    if not path.is_file():
+        return []
+    import csv
+
+    terms: list[str] = []
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        for row in csv.reader(handle):
+            if row and row[0].strip() and not row[0].lstrip().startswith("#"):
+                value = row[0].strip()
+                if value.lower() not in {"en", "term", "术语"} and value not in terms:
+                    terms.append(value)
+    return terms
+
+
 def glossary_sha(glossary: dict[str, str]) -> str:
     return middle.sha256_text("\n".join(f"{k},{v}" for k, v in sorted(glossary.items())))
 
 
-def scoped_glossary(glossary: dict[str, str], source: str) -> dict[str, str]:
-    """只取「本段真的用到了」的术语。
+MAX_SCOPED_GLOSSARY = 15
+
+
+def scoped_glossary(glossary: dict[str, str], source: str,
+                    limit: int = MAX_SCOPED_GLOSSARY) -> dict[str, str]:
+    """只取本段真正命中的术语；7B 上下文窄，最多给 15 个，优先长术语。
 
     否则改一个术语会把全篇译文缓存作废——实测里 agent 因此不敢动术语表。
     """
-    lowered = source.lower()
-    return {term: value for term, value in glossary.items() if term.lower() in lowered}
+    text = str(source).lower()
+    matched = [(term, value) for term, value in glossary.items()
+               if term.lower() in text]
+    matched.sort(key=lambda item: (-len(item[0]), item[0]))
+    return dict(matched[:limit])
 
 
 def unit_hash(unit: dict, glossary: dict[str, str], model: str) -> str:
@@ -219,6 +243,7 @@ def command_next(workdir: Path, limit: int, model: str, as_json: bool,
         return paths.EXIT_BAD_USAGE
     model = resolve_model(workdir, model)
     pending, glossary, done = pending_units(workdir, model)
+    no_translate = read_no_translate(workdir)
     units_total = len(translation_units(workdir))
     passthrough = [unit for unit in pending if unit.get("passthrough")]
     if passthrough:
@@ -241,17 +266,19 @@ def command_next(workdir: Path, limit: int, model: str, as_json: bool,
     batch = pending[:limit]
     done_count = units_total - len(pending)
     # 只发「本批真的会用到」的术语：8 批发 8 遍 68 条术语纯属浪费 token
-    batch_sources = " ".join(str(unit.get("source", "")) for unit in batch).lower()
-    scoped = {term: value for term, value in glossary.items() if term.lower() in batch_sources}
+    batch_sources = " ".join(str(unit.get("source", "")) for unit in batch)
+    scoped = scoped_glossary(glossary, batch_sources)
     payload = {
         "model": model,
         "glossary": scoped,
         "glossary_total": len(glossary),
+        "glossary_omitted": max(0, len(glossary) - len(scoped)),
+        "no_translate": no_translate,
         "instructions": (
             "把每个单位的 source 翻成简体中文，保留正文编号与专有名词；"
             "source 里的 $...$ 是行内公式，必须原样保留、数量与顺序不变；"
             "中英语序不同时，请调整中文语序以匹配原文的公式顺序，不要移动公式位置；"
-            "不要翻译 URL/DOI/邮箱/作者名；只输出纯文本，不要 markdown 语法；"
+            "不要翻译 URL/DOI/邮箱/作者名；no_translate 中的词必须原样保留；只输出纯文本，不要 markdown 语法；"
             "结果写成 {\"model\": ..., \"translations\": {\"uid\": \"译文\"}}。"
         ),
         "units": batch,
@@ -584,6 +611,7 @@ def command_local(workdir: Path, base_url: str, model: str, limit: int,
         fails = json.loads(fail_path.read_text(encoding="utf-8")) if fail_path.is_file() else {}
     except (OSError, json.JSONDecodeError):
         fails = {}
+    no_translate = read_no_translate(workdir)
     started = time.time()
 
     for index, row in enumerate(batch, start=1):
@@ -594,14 +622,16 @@ def command_local(workdir: Path, base_url: str, model: str, limit: int,
             continue
         unit = all_units.get(uid, row)
         source = str(unit.get("source", ""))
-        scoped = {term: value for term, value in glossary.items()
-                  if term.lower() in source.lower()}
-        note = "；".join(f"{term}→{value}" for term, value in list(scoped.items())[:40])
+        scoped = scoped_glossary(glossary, source)
+        note = "；".join(f"{term}→{value}" for term, value in scoped.items())
         system = ("你是学术论文翻译。把用户给的英文原文翻成简体中文，只输出译文，不要解释、"
                   "不要 markdown。原文里的 $...$ 是行内公式，必须原样保留，数量与顺序不变；"
                   "若原文本身是公式或代码式内容，原样返回即可。")
         if note:
             system += f"\n术语对照（必须遵守）：{note}"
+        if no_translate:
+            system += ("\n以下词不翻译、原样保留："
+                       + "、".join(no_translate[:30]))
         formulas = [str(item) for item in unit.get("formulas", [])]
         if formulas:
             system += ("\n原文包含以下公式，必须原样保留、数量与顺序不变："

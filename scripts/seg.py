@@ -278,13 +278,22 @@ def extract_terms(workdir: Path, top: int = 80) -> list[dict]:
         (term, entry) for term, entry in stats.items()
         if len(entry["pages"]) >= 2 and entry["count"] >= 2
     ]
-    # 短语略加权：同段数时短语优先，段数差 1 以内也优先给短语
-    ranked.sort(key=lambda item: (
-        -(len(item[1]["pages"]) + (2 if item[1]["kind"] == "phrase" else 0)),
-        0 if item[1]["kind"] == "phrase" else 1,
-        -item[1]["count"],
-        item[0],
-    ))
+    # 排序目标：高频词仍靠前，但 3–10 段的中频词不能被大量短语挤掉。
+    # 旧规则给短语 +2，导致 panel（6 段/15 次）掉到第 97 位。
+    def rank_key(item):
+        entry = item[1]
+        pages = len(entry["pages"])
+        mid_frequency = 3 <= pages <= 10 and entry["count"] >= 3
+        phrase_bonus = 1 if entry["kind"] == "phrase" else 0
+        mid_bonus = 1 if mid_frequency else 0
+        return (
+            -(pages + phrase_bonus + mid_bonus),
+            0 if entry["kind"] == "phrase" else 1,
+            -entry["count"],
+            item[0],
+        )
+
+    ranked.sort(key=rank_key)
     return [
         {"en": term, "count": entry["count"], "pages": len(entry["pages"]),
          "kind": entry["kind"]}

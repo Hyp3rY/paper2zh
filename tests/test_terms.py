@@ -39,6 +39,27 @@ class GlossaryTailTest(unittest.TestCase):
         self.assertEqual(middle._term_variants("unknown term"), [])
 
 
+class NoTranslateTest(unittest.TestCase):
+    def test_read_no_translate(self):
+        import translate
+        with tempfile.TemporaryDirectory() as tmp:
+            workdir = Path(tmp)
+            (workdir / "no_translate.csv").write_text(
+                "en\nRANS\nSST\n", encoding="utf-8")
+            self.assertEqual(translate.read_no_translate(workdir), ["RANS", "SST"])
+
+
+class ScopedGlossaryTest(unittest.TestCase):
+    def test_glossary_is_capped_and_longest_first(self):
+        import translate
+        glossary = {f"term{i:02d}": f"术语{i}" for i in range(20)}
+        glossary["a-very-long-term"] = "最长术语"
+        source = " ".join(glossary)
+        scoped = translate.scoped_glossary(glossary, source)
+        self.assertEqual(len(scoped), translate.MAX_SCOPED_GLOSSARY)
+        self.assertEqual(next(iter(scoped)), "a-very-long-term")
+
+
 class TermsPhraseTest(unittest.TestCase):
     def test_angle_of_attack_phrase_keeps_of(self):
         with tempfile.TemporaryDirectory() as tmp:
