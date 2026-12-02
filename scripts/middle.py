@@ -422,13 +422,18 @@ def _has_sub_caption(block: Any) -> bool:
                for text in _caption_texts(block))
 
 
-def detect_figure_grids(reference) -> dict[tuple[int, int], dict]:
+def detect_figure_grids(reference, label_reference=None) -> dict[tuple[int, int], dict]:
     """按原页面的图注边界识别多子图组。
 
     连续图片块先按「整图图注」切段；同一段内的 (a)(b)(c) 子图合成
     一个响应式网格。这样 4.2.1 那种 2×3、3×3 的图不会被图注拆成两半。
     """
     plan: dict[tuple[int, int], dict] = {}
+    label_blocks = {
+        (page.page_idx, index): block
+        for page in (label_reference or reference).pages
+        for index, block in enumerate(page.blocks or [])
+    }
     for page in reference.pages:
         blocks = list(page.blocks or [])
         index = 0
@@ -451,7 +456,13 @@ def detect_figure_grids(reference) -> dict[tuple[int, int], dict]:
                 main = _has_main_caption(block)
                 sub = _has_sub_caption(block)
                 has_main = any(_has_main_caption(member) for _, member in run[start:position])
-                if main and sub and position + 1 < len(run):
+                first_sub = ""
+                for text in _caption_texts(block):
+                    match = re.match(r"^[（(]\s*([a-zA-Z])\s*[)）]", text.strip())
+                    if match:
+                        first_sub = match.group(1).lower()
+                        break
+                if main and sub and first_sub == "a" and position + 1 < len(run):
                     # 这一张同时带着上一幅图的整图图注和下一幅图的 (a)：
                     # 它是下一幅图的第一张，不能并进当前组。
                     segments.append(run[start:position])
@@ -472,19 +483,20 @@ def detect_figure_grids(reference) -> dict[tuple[int, int], dict]:
                 if len(segment) < 2:
                     continue
                 cells = []
-                for _, block in segment:
+                for block_index, block in segment:
                     bbox = _bbox_of(block)
                     src = _image_source(block)
                     if bbox is None or not src:
                         cells = []
                         break
+                    label_block = label_blocks.get((page.page_idx, block_index), block)
                     label = ""
-                    for text in _caption_texts(block):
+                    for text in _caption_texts(label_block):
                         if re.match(r"^[（(]\s*[a-zA-Z]\s*[)）]", text.strip()):
                             label = _label_plain(text)
                             break
                     fallback = ""
-                    for text in _caption_texts(block):
+                    for text in _caption_texts(label_block):
                         if "Fig" not in text and "图" not in text:
                             fallback = _label_plain(text)
                             break
@@ -499,8 +511,9 @@ def detect_figure_grids(reference) -> dict[tuple[int, int], dict]:
                 if not cells:
                     continue
                 captions: dict[str, str] = {}
-                for _, block in segment:
-                    for text in _caption_texts(block):
+                for block_index, block in segment:
+                    label_block = label_blocks.get((page.page_idx, block_index), block)
+                    for text in _caption_texts(label_block):
                         letter, suffix = _label_suffix(text)
                         if letter and suffix:
                             captions.setdefault(letter, suffix)
@@ -759,7 +772,7 @@ def relocate_main_captions(mj) -> int:
     return moved
 
 
-def prepare_image_layout(mj, *, reference=None, enabled: bool = True):
+def prepare_image_layout(mj, *, reference=None, label_reference=None, enabled: bool = True):
     """把原文识别出的多子图组套到目标模型上；返回 (renderer, 统计)。
 
     两处坑：
@@ -771,7 +784,7 @@ def prepare_image_layout(mj, *, reference=None, enabled: bool = True):
     if not enabled:
         return renderer, stats
 
-    plan = detect_figure_grids(reference if reference is not None else mj)
+    plan = detect_figure_grids(reference if reference is not None else mj, label_reference=label_reference)
     if not plan:
         return renderer, stats
 

@@ -506,8 +506,12 @@ def main(argv: list[str]) -> int:
     moved = middle.relocate_main_captions(zh_mj)
     if moved:
         paths.say(f"[合并] 图注归位：{moved} 处")
+    # 单独留一份带译文的标签模型：prepare_image_layout 会把目标模型的图注清掉，
+    # 双语版如果复用它，就会没有子图标签。
+    label_mj = middle.load_middle(middle_path)
+    middle.apply_translations(label_mj, translations, bilingual=False)
     zh_renderer, grid_stats = middle.prepare_image_layout(
-        zh_mj, reference=reference_mj, enabled=grid_enabled)
+        zh_mj, reference=reference_mj, label_reference=label_mj, enabled=grid_enabled)
     zh_md = middle.render_markdown(zh_mj, image_renderer=zh_renderer)
     md_replacements = middle.glossary_replacements(glossary, glossary_variants)
     zh_md, md_fixed = middle.replace_terms_in_text(zh_md, md_replacements)
@@ -523,7 +527,8 @@ def main(argv: list[str]) -> int:
         stitch_continuations(bilingual_mj, translations, bilingual=True, sources=source_texts)
     middle.relocate_main_captions(bilingual_mj)
     bi_renderer, _ = middle.prepare_image_layout(
-        bilingual_mj, reference=middle.load_middle(middle_path), enabled=grid_enabled)
+        bilingual_mj, reference=middle.load_middle(middle_path),
+        label_reference=label_mj, enabled=grid_enabled)
     bilingual_md = middle.render_markdown(bilingual_mj, image_renderer=bi_renderer)
     bilingual_md, _ = middle.replace_terms_in_text(bilingual_md, md_replacements)
     bilingual_md = github_safe_math(bilingual_md)

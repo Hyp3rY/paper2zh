@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<base href="file:///C:/Users/Yuan/Desktop/pdf2cn/pdf2zh/samples/complex-demo/%E7%BF%BB%E8%AF%91%E7%BB%93%E6%9E%9C/complex-demo/">
+<title>合成复杂排版 · 在线模型 · 中文 · paper2zh demo</title>
+<style>
+@page { size: 900px 1500px; margin: 0; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f4f6f9; color: #17202a;
+       font: 16px/1.8 "Microsoft YaHei", "Segoe UI", sans-serif; }
+.page { width: 900px; padding: 42px 54px 60px; background: #fff; margin: 0 auto; }
+.badge { display: inline-block; margin-bottom: 18px; padding: 5px 12px;
+         border-radius: 999px; background: #e6fffb; color: #0f766e;
+         font-size: 13px; font-weight: 700; letter-spacing: .02em; }
+h1 { font-size: 27px; line-height: 1.35; margin: 0 0 18px; }
+h2 { font-size: 20px; margin: 30px 0 10px; padding-top: 10px;
+     border-top: 1px solid #e6eaf0; }
+h3 { font-size: 17px; margin: 20px 0 8px; }
+p { margin: 0 0 14px; text-align: justify; }
+img { width: 100% !important; max-width: 100%; height: auto; display: block;
+      margin: 20px auto 8px; border: 1px solid #e2e8f0; }
+table { width: 100%; border-collapse: collapse; margin: 14px 0 20px; font-size: 14px; }
+th, td { border: 1px solid #dbe2ea; padding: 8px 10px; text-align: left; }
+th { background: #f1f5f9; }
+.math-block { overflow-x: auto; margin: 20px 0 22px; padding: 14px 18px;
+              background: #f8fafc; border-left: 4px solid #5eead4; }
+.math-block math { font-size: 21px; }
+math { font-family: "Cambria Math", "Latin Modern Math", serif; }
+.eqno { float: right; color: #64748b; font-size: 13px; }
+</style></head>
+<body><div class="page"><div class="badge">合成复杂排版 · 在线模型 · 中文</div>
+<h1>多面板科学排版的合成压力测试</h1>
+<p>作者：A. Example, B. Sample, C. Demo</p>
+<p>示例大学合成文献研究所，示例城</p>
+<p>摘要。本文有意组合多种排版特征，用来检验文档翻译流程：双栏正文、页眉、九面板图、按行分组的子图、行内与独立公式、HTML 符号表以及数据表。所有数字和结论均为虚构。目的是检查阅读顺序、图片分组、图注和公式能否在转换后保持，而不是报告某项科学结果。</p>
+<p>关键词：版式分析；多面板图；文档翻译；合成基准</p>
+<h2>1. 引言</h2>
+<p>简单的单栏文档不足以检验翻译流程。真实论文会把双栏正文放在通栏图旁边，把多张图片挂在同一个图注下，还会让一句话跨页断开。只能处理简单情况的工具，遇到第一个复杂页面仍可能失败。</p>
+<p>这篇合成论文专门隔离这些排版特征。正文刻意写得简短，结构却不简单：读者会看到九面板图、每行共用一个标签的六图组、表格中的行内公式，以及带编号的独立公式。</p>
+<p>本文的任何结果都不应被引用。各面板只是为解析器提供真实位图而生成的抽象色块；术语也保持通用，方便把这一页复用到不同项目中作为版式测试样例。</p>
+<h2>2. 排版案例</h2>
+<p>图 1 包含九张图片，排成三行三列。每个面板都有自己的标签。正确的渲染器应保持行优先顺序，把每个标签放在对应图片下方，而不是把网格压成一列。</p>
+<p>图 2 包含六张图片，排成三行、每行两张。每一行共用一个标签。渲染器应生成三个行图注，而不是六个独立标签，并在宽屏上让同一行的两张图并排显示。</p>
+<p>符号表在单元格里使用公式。Markdown 阅读器可能不解析原始 HTML 中的美元符号，因此渲染器必须把这些单元格转成可见的符号或下标，同时不改变其含义。</p>
+<p>图 1. 合成的九面板场。每个面板都有独立标签；网格必须保持三列宽。</p>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start;justify-content:center;max-width:1400px;margin:0 auto"><div style="text-align:center;min-width:0"><img src="images/page_0_image_15.jpg" style="width:100%;max-width:min(100%,640px);max-height:min(38vh,380px);object-fit:contain;height:auto" alt=""><div style="font-size:90%;color:#555;margin-top:2px">(a) 零偏移下的 Δu</div></div><div style="text-align:center;min-width:0"><img src="images/page_0_image_17.jpg" style="width:100%;max-width:min(100%,640px);max-height:min(38vh,380px);object-fit:contain;height:auto" alt=""><div style="font-size:90%;color:#555;margin-top:2px">(b) 零偏移下的 Δv</div></div><div style="text-align:center;min-width:0"><img src="images/page_0_image_19.jpg" style="width:100%;max-width:min(100%,640px);max-height:min(38vh,380px);object-fit:contain;height:auto" alt=""><div style="font-size:90%;color:#555;margin-top:2px">(c) 零偏移下的 Δw</div></div><div style="text-align:center;min-width:0"><img src="images/page_0_image_21.jpg" style="width:100%;max-width:min(100%,640px);max-height:min(38vh,380px);object-fit:contain;height:auto" alt=""><div style="font-size:90%;color:#555;margin-top:2px">(d) 半偏移下的 Δu</div></div><div style="text-align:center;min-width:0"><img src="images/page_0_image_23.jpg" style="width:100%;max-width:min(100%,640px);max-height:min(38vh,380px);object-fit:contain;height:auto" alt=""><div style="font-size:90%;color:#555;margin-top:2px">(e) 半偏移下的 Δv</div></div><div style="text-align:center;min-width:0"><img src="images/page_0_image_25.jpg" style="width:100%;max-width:min(100%,640px);max-height:min(38vh,380px);object-fit:contain;height:auto" alt=""><div style="font-size:90%;color:#555;margin-top:2px">(f) 半偏移下的 Δw</div></div><div style="text-align:center;min-width:0"><img src="images/page_0_image_27.jpg" style="width:100%;max-width:min(100%,640px);max-height:min(38vh,380px);object-fit:contain;height:auto" alt=""><div style="font-size:90%;color:#555;margin-top:2px">(g) 全偏移下的 Δu</div></div><div style="text-align:center;min-width:0"><img src="images/page_0_image_29.jpg" style="width:100%;max-width:min(100%,640px);max-height:min(38vh,380px);object-fit:contain;height:auto" alt=""><div style="font-size:90%;color:#555;margin-top:2px">(h) 全偏移下的 Δv</div></div><div style="text-align:center;min-width:0"><img src="images/page_0_image_32.jpg" style="width:100%;max-width:min(100%,640px);max-height:min(38vh,380px);object-fit:contain;height:auto" alt=""><div style="font-size:90%;color:#555;margin-top:2px">(i) 全偏移下的 Δw</div></div></div>
+<h2>3. 按行分组</h2>
+<p>第二幅图检验另一种约定。两张图片共用一个行标签，因此标签属于整行，而不是属于其中某一张图。如果渲染器给每张图都加标签，输出就会出现六个标签，而原文只有三个。</p>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start;justify-content:center;max-width:1400px;margin:0 auto"><div style="text-align:center;min-width:0"><img src="images/page_1_image_4.jpg" style="width:100%;max-width:min(100%,640px);max-height:min(38vh,380px);object-fit:contain;height:auto" alt=""></div><div style="text-align:center;min-width:0"><img src="images/page_1_image_5.jpg" style="width:100%;max-width:min(100%,640px);max-height:min(38vh,380px);object-fit:contain;height:auto" alt=""></div><div style="grid-column:1/-1;text-align:center;font-size:90%;color:#555;margin:0 0 4px">(a) 偏移 = 0</div><div style="text-align:center;min-width:0"><img src="images/page_1_image_6.jpg" style="width:100%;max-width:min(100%,640px);max-height:min(38vh,380px);object-fit:contain;height:auto" alt=""></div><div style="text-align:center;min-width:0"><img src="images/page_1_image_8.jpg" style="width:100%;max-width:min(100%,640px);max-height:min(38vh,380px);object-fit:contain;height:auto" alt=""></div><div style="grid-column:1/-1;text-align:center;font-size:90%;color:#555;margin:0 0 4px">(b) 偏移 = 0.5</div><div style="text-align:center;min-width:0"><img src="images/page_1_image_10.jpg" style="width:100%;max-width:min(100%,640px);max-height:min(38vh,380px);object-fit:contain;height:auto" alt=""></div><div style="text-align:center;min-width:0"><img src="images/page_1_image_11.jpg" style="width:100%;max-width:min(100%,640px);max-height:min(38vh,380px);object-fit:contain;height:auto" alt=""></div><div style="grid-column:1/-1;text-align:center;font-size:90%;color:#555;margin:0 0 4px">(c) 偏移 = 1.0</div></div>
+<p>图 2. 合成的六图组，每行一个图注。每一行中的两张图片属于同一组。</p>
+<h2>4. 符号与公式</h2>
+<p>下列系数仅用于检验公式处理，在这个测试样例中没有物理意义。</p>
+<table>
+<thead>
+<tr>
+<th>C<sub>P</sub></th>
+<th>功率系数</th>
+<th>C<sub>T</sub></th>
+<th>推力系数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D<sub>y</sub></td>
+<td>横向距离</td>
+<td>V∞</td>
+<td>参考速度</td>
+</tr>
+<tr>
+<td>α</td>
+<td>面板角度</td>
+<td>ρ</td>
+<td>参考密度</td>
+</tr>
+<tr>
+<td>M<sub>t</sub></td>
+<td>叶尖马赫数</td>
+<td>ψ</td>
+<td>方位角</td>
+</tr>
+</tbody>
+</table>
+<div class="math-block"><span class="eqno">(1)</span><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>&#x00043;</mi><mrow><mi>&#x00050;</mi></mrow></msub><mo>&#x0003D;</mo><mi>&#x00050;</mi><mo>&#x0002F;</mo><mo stretchy="false">&#x00028;</mo><mi>&#x003C1;</mi><msup><mi>&#x0006E;</mi><mrow><mn>3</mn></mrow></msup><msup><mi>&#x00044;</mi><mrow><mn>5</mn></mrow></msup><mo stretchy="false">&#x00029;</mo></mrow></math></div>
+<p>式 (1) 是一个独立公式块。编号应留在原文中的同一行，不能被渲染器复制或丢弃。</p>
+<h2>5. 数据表</h2>
+<table>
+<thead>
+<tr>
+<th>工况</th>
+<th>D<sub>y</sub></th>
+<th>C<sub>T</sub></th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>0.0</td>
+<td>0.104</td>
+<td>基准</td>
+</tr>
+<tr>
+<td>B</td>
+<td>0.5</td>
+<td>0.108</td>
+<td>中间</td>
+</tr>
+<tr>
+<td>C</td>
+<td>1.0</td>
+<td>0.112</td>
+<td>分离</td>
+</tr>
+</tbody>
+</table>
+<h2>6. 结论</h2>
+<p>复杂页面可以归结为几条结构要求：保持阅读顺序、保持图片分组、保持公式，并且不要凭空生成标签。这个测试样例刻意做得足够小，便于肉眼检查；又足够复杂，能抓住这些失败。</p>
+<h2>参考文献</h2>
+<p>[1] A. Example. 一篇关于版式分析的虚构参考文献. 合成文档杂志, 1:1–10, 2026.</p>
+<p>[2] B. Sample. 另一篇关于多面板图的虚构参考文献. 合成文档杂志, 2:11–20, 2026.</p>
+
+</div></body></html>

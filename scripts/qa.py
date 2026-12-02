@@ -330,9 +330,10 @@ def main(argv: list[str]) -> int:
 
     source_dir = workdir / "source"
     source_md = read(source_dir / "markdown.md")
-    zh_path = workdir / "中文版.md"
+    # merge 刚写的是 zh.md；重复 finish 时 中文版.md 可能还是上一版
+    zh_path = workdir / "zh.md"
     if not zh_path.is_file():
-        zh_path = workdir / "zh.md"
+        zh_path = workdir / "中文版.md"
     zh_md = read(zh_path)
     if not source_md:
         paths.fail(paths.EXIT_PARSE_FAILED, "找不到原始解析结果 source/markdown.md",

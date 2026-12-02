@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A Synthetic Stress Test for Multi-Panel Scientific Layouts</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #fff; }
+  body {
+    font-family: "Times New Roman", "Nimbus Roman", "Liberation Serif", serif;
+    color: #111; font-size: 9.05pt; line-height: 1.36;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .page {
+    position: relative; width: 210mm; height: 297mm;
+    padding: 17mm 15mm 13mm; overflow: hidden;
+    page-break-after: always; break-after: page; background: #fff;
+  }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+  .running-head {
+    position: absolute; top: 8mm; left: 15mm; right: 15mm;
+    display: flex; justify-content: space-between;
+    font-size: 7pt; color: #444;
+    border-bottom: 0.4pt solid #888; padding-bottom: 1.2mm;
+  }
+  .page-footer {
+    position: absolute; bottom: 6.5mm; left: 15mm; right: 15mm;
+    display: flex; justify-content: space-between;
+    font-size: 7pt; color: #555;
+    border-top: 0.4pt solid #888; padding-top: 1.2mm;
+  }
+  h1.title { font-size: 19pt; line-height: 1.15; text-align: center;
+    margin: 2mm 0 2.5mm; font-weight: bold; }
+  .authors { text-align: center; font-size: 10pt; margin: 0 0 1mm; }
+  .affiliation { text-align: center; font-size: 8.2pt; color: #333; margin: 0 0 3mm; }
+  .abstract { border-top: 0.7pt solid #222; border-bottom: 0.7pt solid #222;
+    padding: 2.2mm 3mm; margin: 0 0 2mm; font-size: 8.8pt; }
+  .abstract b { font-variant: small-caps; }
+  .keywords { font-size: 8.4pt; margin: 0 0 2mm; }
+  .keywords b { font-variant: small-caps; }
+  .columns { column-count: 2; column-gap: 7mm; column-fill: balance; }
+  h2 { font-size: 10.2pt; margin: 2.2mm 0 1mm; }
+  h3 { font-size: 9.4pt; margin: 1.8mm 0 0.8mm; }
+  p { margin: 0 0 1.8mm; text-align: justify; hyphens: auto; }
+  .eq { text-align: center; margin: 2mm 0; font-size: 11pt; }
+  .eq .tag { float: right; font-size: 9pt; }
+  .figure-full { margin: 2.5mm 0 1.5mm; }
+  .fig1 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.2mm; }
+  .fig1 figure { margin: 0; text-align: center; }
+  .fig1 img { width: 100%; height: auto; display: block; }
+  .fig1 figcaption { font-size: 6.8pt; color: #333; margin-top: 0.8mm; }
+  .fig2 { margin: 1.5mm 0 1mm; }
+  .fig2 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5mm; }
+  .fig2 .row img { width: 100%; display: block; }
+  .fig2 .rowcap { text-align: center; font-size: 6.9pt; color: #333;
+    margin: 0 0 1.6mm; }
+  .caption { font-size: 7.6pt; color: #222; margin: 1.2mm 0 2.2mm; }
+  table.notation { width: 100%; border-collapse: collapse; font-size: 7.3pt; margin: 1.5mm 0 2mm; }
+  table.notation td { border: 0.4pt solid #b8c0c8; padding: 0.8mm 1mm; vertical-align: top; }
+  table.data { width: 100%; border-collapse: collapse; font-size: 7.2pt; margin: 1.5mm 0; }
+  table.data th, table.data td { border: 0.4pt solid #999; padding: 0.7mm 1mm; text-align: center; }
+  table.data th { background: #eef1f4; }
+  .refs { font-size: 7.5pt; }
+  .refs p { margin: 0 0 1mm; text-align: left; }
+  .small { font-size: 7.5pt; color: #333; }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <div class="running-head"><span>Synthetic Layout Stress Test</span><span>Preprint · 2026</span></div>
+  <h1 class="title">A Synthetic Stress Test for Multi-Panel Scientific Layouts</h1>
+  <div class="authors">A. Example, B. Sample, C. Demo</div>
+  <div class="affiliation">Institute of Synthetic Documents, Example University, Example City</div>
+  <div class="abstract"><b>Abstract.</b> This manuscript is deliberately assembled to stress a document translation pipeline. It combines a two-column body, running headers, nine-panel figures, row-level subfigures, inline and display mathematics, an HTML notation table, and a data table. All numbers and claims are fictional. The purpose is to test whether reading order, image grouping, captions, and equations survive conversion, not to report a scientific result.</div>
+  <div class="keywords"><b>Keywords:</b> layout analysis; multi-panel figures; document translation; synthetic benchmark</div>
+
+  <div class="columns">
+    <h2>1. Introduction</h2>
+    <p>Simple single-column documents are a poor test for a translation pipeline. Real papers place two columns beside full-width figures, attach several images to one caption, and split a sentence across a page boundary. A tool that only handles the simple case can still fail on the first complex page it meets.</p>
+    <p>This synthetic paper isolates those layout features. The text is intentionally short, but the structure is not: the reader will find a nine-panel figure, a six-image figure with one label per row, an inline formula in a table, and a display equation with a tag.</p>
+    <p>No result here should be cited. The panels are abstract colour fields generated only to give the parser real bitmaps to extract. The terminology is generic so that the page can be reused as a layout fixture in different projects.</p>
+
+    <h2>2. Layout Cases</h2>
+    <p>Figure 1 contains nine images in a three-by-three grid. Every panel has its own label. A correct renderer should keep row-major order and place each label under the corresponding image, rather than flattening the grid into a single column.</p>
+    <p>Figure 2 contains six images arranged as three rows of two. Each row shares one label. The renderer should produce three row captions, not six independent labels, and should keep the two images of a row side by side on a wide screen.</p>
+    <p>The notation table uses formulas inside cells. A Markdown reader may not process dollar signs inside raw HTML, so the renderer has to turn those cells into visible symbols or subscripts without changing their meaning.</p>
+  </div>
+
+  <div class="figure-full">
+    <div class="fig1">
+      <figure><img src="fig1_a.png"><figcaption>(a) Δu at zero offset</figcaption></figure>
+      <figure><img src="fig1_b.png"><figcaption>(b) Δv at zero offset</figcaption></figure>
+      <figure><img src="fig1_c.png"><figcaption>(c) Δw at zero offset</figcaption></figure>
+      <figure><img src="fig1_d.png"><figcaption>(d) Δu at half offset</figcaption></figure>
+      <figure><img src="fig1_e.png"><figcaption>(e) Δv at half offset</figcaption></figure>
+      <figure><img src="fig1_f.png"><figcaption>(f) Δw at half offset</figcaption></figure>
+      <figure><img src="fig1_g.png"><figcaption>(g) Δu at full offset</figcaption></figure>
+      <figure><img src="fig1_h.png"><figcaption>(h) Δv at full offset</figcaption></figure>
+      <figure><img src="fig1_i.png"><figcaption>(i) Δw at full offset</figcaption></figure>
+    </div>
+    <div class="caption"><b>Figure 1.</b> Synthetic nine-panel field. Each panel has an independent label; the grid must remain three columns wide.</div>
+  </div>
+
+  <div class="page-footer"><span>A. Example et al.</span><span>Page 1</span></div>
+</div>
+
+<div class="page">
+  <div class="running-head"><span>Synthetic Layout Stress Test</span><span>Preprint · 2026</span></div>
+
+  <h2>3. Row-Level Groups</h2>
+  <p>The second figure tests a different convention. Two images share one row label, so the label belongs to the row rather than to either image. If the renderer labels every image, the output will contain six labels where the source has three.</p>
+  <div class="fig2">
+    <div class="row"><img src="fig2_a.png"><img src="fig2_b.png"></div>
+    <div class="rowcap">(a) offset = 0</div>
+    <div class="row"><img src="fig2_c.png"><img src="fig2_d.png"></div>
+    <div class="rowcap">(b) offset = 0.5</div>
+    <div class="row"><img src="fig2_e.png"><img src="fig2_f.png"></div>
+    <div class="rowcap">(c) offset = 1.0</div>
+  </div>
+  <div class="caption"><b>Figure 2.</b> Synthetic six-image group with one caption per row. The two images in each row belong together.</div>
+
+  <div class="page-footer"><span>A. Example et al.</span><span>Page 2</span></div>
+</div>
+
+  <div class="page">
+    <div class="running-head"><span>Synthetic Layout Stress Test</span><span>Preprint · 2026</span></div>
+
+    <h2>4. Notation and Equations</h2>
+    <p>The coefficients below are defined only to exercise formula handling. They carry no physical meaning in this fixture.</p>
+    <table class="notation">
+      <tr><td>C<sub>P</sub></td><td>power coefficient</td><td>C<sub>T</sub></td><td>thrust coefficient</td></tr>
+      <tr><td>D<sub>y</sub></td><td>lateral distance</td><td>V<sub>∞</sub></td><td>reference velocity</td></tr>
+      <tr><td>α</td><td>panel angle</td><td>ρ</td><td>reference density</td></tr>
+      <tr><td>M<sub>t</sub></td><td>tip Mach number</td><td>ψ</td><td>azimuth angle</td></tr>
+    </table>
+    <div class="eq">C<sub>P</sub> = P / (ρ n<sup>3</sup> D<sup>5</sup>)<span class="tag">(1)</span></div>
+    <p>Equation (1) is a display block. The tag should stay on the same line in the source and should not be duplicated or dropped by the renderer.</p>
+
+    <h2>5. Data Table</h2>
+    <table class="data">
+      <tr><th>Case</th><th>D<sub>y</sub></th><th>C<sub>T</sub></th><th>Note</th></tr>
+      <tr><td>A</td><td>0.0</td><td>0.104</td><td>baseline</td></tr>
+      <tr><td>B</td><td>0.5</td><td>0.108</td><td>intermediate</td></tr>
+      <tr><td>C</td><td>1.0</td><td>0.112</td><td>separated</td></tr>
+    </table>
+
+    <h2>6. Conclusion</h2>
+    <p>A complex page can be reduced to a small set of structural claims: preserve reading order, preserve image grouping, preserve formulas, and do not invent labels. This fixture is intentionally small enough to inspect by eye and complex enough to catch those failures.</p>
+
+    <div class="refs">
+      <h2>References</h2>
+      <p>[1] A. Example. A fictional reference about layout analysis. Journal of Synthetic Documents, 1:1–10, 2026.</p>
+      <p>[2] B. Sample. Another fictional reference about multi-panel figures. Journal of Synthetic Documents, 2:11–20, 2026.</p>
+    </div>
+
+    <div class="page-footer"><span>A. Example et al.</span><span>Page 3</span></div>
+  </div>
+
+</body>
+</html>
