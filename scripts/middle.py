@@ -244,7 +244,7 @@ def _label_html(text: str) -> str:
 
     escaped = _html.escape(text, quote=True)
     escaped = re.sub(r"_\{([^{}]+)\}", r"<sub>\1</sub>", escaped)
-    escaped = re.sub(r"_([^\s<]+)", r"<sub>\1</sub>", escaped)
+    escaped = re.sub(r"_([A-Za-z0-9∞]+)", r"<sub>\1</sub>", escaped)
     escaped = re.sub(r"\^\{([^{}]+)\}", r"<sup>\1</sup>", escaped)
     escaped = re.sub(r"\^([0-9]+)", r"<sup>\1</sup>", escaped)
     return escaped
@@ -266,20 +266,29 @@ def render_table_math(md: str) -> str:
 def _grid_html(cells: list[dict], captions: dict[str, str] | None = None) -> str:
     """把同页、同一图组的子图排成响应式网格。
 
-    先按 top 分行、行内按 left 排；列数沿用原图（3×3 不会被压成 2 列），
-    有 (a)(b) 标签时按行优先重新编号，避免 MinerU 把标签挂错图。
+    先按 top 分行、行内按 left 排；列数沿用原图（3×3 不会被压成 2 列）。
+    若标签数等于行数（如每行 DUST/PIV 两图共用 (a)(b)(c)），标签按行居中；
+    否则按每张图重新编号并补齐说明。
     """
     import html as _html
 
     rows: list[list[dict]] = []
     for cell in sorted(cells, key=lambda item: item["top"]):
-        if rows and abs(cell["top"] - rows[-1][0]["top"]) <= 0.02:
+        if rows and abs(cell["top"] - rows[-1][0]["top"]) <= 0.035:
             rows[-1].append(cell)
         else:
             rows.append([cell])
-    ordered = [cell for row in rows for cell in sorted(row, key=lambda item: item["left"])]
+    for row in rows:
+        row.sort(key=lambda item: item["left"])
+    ordered = [cell for row in rows for cell in row]
 
-    if captions or any(cell.get("label") for cell in ordered):
+    row_level = bool(
+        captions
+        and len(rows) > 1
+        and len(captions) == len(rows)
+        and len(ordered) > len(rows)
+    )
+    if not row_level and (captions or any(cell.get("label") for cell in ordered)):
         for index, cell in enumerate(ordered):
             if index >= 26:
                 continue
@@ -292,18 +301,38 @@ def _grid_html(cells: list[dict], captions: dict[str, str] | None = None) -> str
             cell["label"] = f"({letter})" + (f" {suffix}" if suffix else "")
 
     cols = max(len(row) for row in rows) if rows else 1
-    # 半屏 600px 左右时，3 列仍能保持 3 列；更窄才自然回落。
     parts = [f'<div style="display:grid;grid-template-columns:repeat({cols},minmax(0,1fr));'
              'gap:10px;align-items:start;justify-content:center;max-width:1400px;margin:0 auto">']
-    for cell in ordered:
-        label = _label_html(cell.get("label", ""))
+
+    def add_image(cell: dict) -> None:
         src = _html.escape(cell["src"], quote=True)
         parts.append('<div style="text-align:center;min-width:0">')
         parts.append(f'<img src="{src}" style="width:100%;max-width:min(100%,640px);'
                      'max-height:min(38vh,380px);object-fit:contain;height:auto" alt="">')
-        if label:
-            parts.append(f'<div style="font-size:90%;color:#555;margin-top:2px">{label}</div>')
+        if not row_level:
+            label = _label_html(cell.get("label", ""))
+            if label:
+                parts.append(f'<div style="font-size:90%;color:#555;margin-top:2px">{label}</div>')
         parts.append("</div>")
+
+    if row_level:
+        for row_index, row in enumerate(rows):
+            for cell in row:
+                add_image(cell)
+            letter = chr(ord('a') + row_index)
+            suffix = (captions or {}).get(letter, "")
+            if not suffix and row:
+                _, suffix = _label_suffix(row[0].get("label", ""))
+            if not suffix and row:
+                suffix = row[0].get("fallback", "")
+            label = f"({letter})" + (f" {suffix}" if suffix else "")
+            parts.append(
+                f'<div style="grid-column:1/-1;text-align:center;font-size:90%;'
+                f'color:#555;margin:0 0 4px">{_label_html(label)}</div>'
+            )
+    else:
+        for cell in ordered:
+            add_image(cell)
     parts.append("</div>")
     return "".join(parts)
 

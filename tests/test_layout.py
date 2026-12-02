@@ -34,6 +34,17 @@ class MarkdownFigureWidthTest(unittest.TestCase):
         self.assertIn("width:100%", html)
         self.assertIn("max-height:min(42vh,420px)", html)
 
+    def test_row_level_labels_are_centered_once(self):
+        cells = []
+        for row, top in enumerate((0.0, 0.2, 0.4)):
+            for col in range(2):
+                cells.append({"src": f"{row}-{col}.jpg", "label": "", "top": top,
+                              "left": 0.1 + col * 0.4, "width": 0.3})
+        html = middle._grid_html(cells, {"a": "D_y=0", "b": "D_y=0.5R", "c": "D_y=1R"})
+        self.assertEqual(html.count("grid-column:1/-1"), 3)
+        self.assertEqual(html.count("(a)"), 1)
+        self.assertIn("D<sub>y</sub>", html)
+
     def test_html_table_inline_math_renders(self):
         html = middle.render_table_math("<table><tr><td>$C_P$ / $V_\\infty$</td></tr></table>")
         self.assertIn("C<sub>P</sub>", html)
