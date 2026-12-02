@@ -265,6 +265,9 @@ def prepare(args) -> int:
     captions_joined = middle.repair_split_captions_file(source_dir / "middle_json.json")
     if captions_joined:
         paths.say(f"[解析] 合并跨行子图注：{captions_joined} 处")
+    mains_moved = middle.split_multi_main_captions_file(source_dir / "middle_json.json")
+    if mains_moved:
+        paths.say(f"[解析] 拆分同块多主图注：{mains_moved} 处")
 
     progress.finish_stage(f"[解析] 完成：{pdf.name}")
     progress.set_stage("分块")

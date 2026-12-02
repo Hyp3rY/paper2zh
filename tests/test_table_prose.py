@@ -76,6 +76,30 @@ class TableProseTest(unittest.TestCase):
             self.assertEqual(len(content), 1)
             self.assertIn("Counter-rotating", middle._raw_caption_text(content[0]))
 
+    def test_extra_main_caption_moves_to_previous_visual(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        import middle
+        raw = {"pages": [{"page_idx": 0, "blocks": [
+            {"type": "chart", "index": 0, "bbox": [0, 0, 1, 1], "content": [
+                {"type": "chart_caption", "content": [
+                    {"type": "text", "content": "Fig. 1. first"}]}]},
+            {"type": "chart", "index": 1, "bbox": [0, 0, 1, 1], "content": [
+                {"type": "chart_caption", "content": [
+                    {"type": "text", "content": "Fig. 1. first"}]},
+                {"type": "chart_caption", "content": [
+                    {"type": "text", "content": "Fig. 2. second"}]}]},
+        ]}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "middle.json"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            self.assertEqual(middle.split_multi_main_captions_file(path), 1)
+            data = json.loads(path.read_text(encoding="utf-8"))
+            blocks = data["pages"][0]["blocks"]
+            self.assertIn("Fig. 1. first", middle._raw_caption_text(blocks[0]["content"][0]))
+            self.assertIn("Fig. 2. second", middle._raw_caption_text(blocks[1]["content"][0]))
+
     def test_normal_notation_table_is_not_flagged(self):
         html = (
             "<table><tr><td>C<sub>P</sub></td><td>power coefficient</td></tr>"

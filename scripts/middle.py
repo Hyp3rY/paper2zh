@@ -566,9 +566,14 @@ def detect_figure_grids(reference, label_reference=None, bilingual_labels=False)
                     segments.append(run[start:position])
                     start = position
                 elif main and not sub:
-                    # 当前组只有这一张主图注：到这里结束。
-                    segments.append(run[start:position + 1])
-                    start = position + 1
+                    # 前面已经有子图、当前才出现主图注：这是下一幅独立图。
+                    if position > start and any(_has_sub_caption(member) for _, member in run[start:position]):
+                        segments.append(run[start:position])
+                        start = position
+                    else:
+                        # 当前组只有这一张主图注：到这里结束。
+                        segments.append(run[start:position + 1])
+                        start = position + 1
             if start < len(run):
                 segments.append(run[start:])
 
@@ -918,6 +923,39 @@ def _raw_caption_text(item: dict) -> str:
         if isinstance(span, dict) and span.get("content"):
             parts.append(str(span["content"]))
     return " ".join(" ".join(parts).split())
+
+
+def split_multi_main_captions_file(path) -> int:
+    """一个视觉块挂了两幅主图注时，把前一幅移给上一张图。"""
+    import json
+    from pathlib import Path
+
+    file = Path(path)
+    try:
+        raw = json.loads(file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return 0
+    moved = 0
+    for page in raw.get("pages", []):
+        blocks = page.get("blocks", [])
+        for index, block in enumerate(blocks):
+            if block.get("type") not in {"image", "chart"}:
+                continue
+            captions = [item for item in block.get("content", []) or []
+                        if item.get("type") in {"image_caption", "chart_caption"}
+                        and re.match(r"^(?:Fig\.|Figure|图)", _raw_caption_text(item), re.I)]
+            if len(captions) < 2 or index == 0:
+                continue
+            prev = blocks[index - 1]
+            if prev.get("type") not in {"image", "chart"}:
+                continue
+            for extra in captions[:-1]:
+                block["content"].remove(extra)
+                prev.setdefault("content", []).append(extra)
+                moved += 1
+    if moved:
+        file.write_text(json.dumps(raw, ensure_ascii=False, indent=1), encoding="utf-8")
+    return moved
 
 
 def repair_split_captions_file(path) -> int:
