@@ -470,6 +470,11 @@ def main(argv: list[str]) -> int:
         paths.fail(paths.EXIT_TRANSLATOR_UNAVAILABLE, "还没有任何译文",
                    "先按 SKILL.md 的流程翻译，再用 apply 提交。")
 
+    passthrough_fixed = middle.force_passthrough_translations(
+        translations, middle.load_middle(middle_path))
+    if passthrough_fixed:
+        paths.say(f"[合并] 纯标签/缩写强制保留原文：{passthrough_fixed} 处")
+
     zh_mj = middle.load_middle(middle_path)
     missing = middle.apply_translations(zh_mj, translations)
     if missing:

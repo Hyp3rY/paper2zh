@@ -88,8 +88,11 @@ def is_passthrough_unit(text: str, kind: str = "") -> bool:
     # 单个希腊字母、或「字母_下标」这类纯符号
     if re.fullmatch(r"[Α-Ωα-ωΔδ]|[A-Za-z]_[A-Za-z0-9]+", value):
         return True
-    # 全大写缩写，不碰 xp/al
+    # 全大写缩写，或 eVTOL / RANS 这类“大小写混合但含 ≥2 个大写字母”的缩写；
+    # 不碰 xp/al 这种纯小写碎片。
     if re.fullmatch(r"[A-Z][A-Z0-9-]{1,7}", value):
+        return True
+    if re.fullmatch(r"[A-Za-z0-9-]{2,12}", value) and len(re.findall(r"[A-Z]", value)) >= 2:
         return True
     return False
 
@@ -742,6 +745,17 @@ def fix_author_lines(mj, reference) -> int:
 
 
 REFERENCE_TITLES = {"references", "bibliography", "参考文献"}
+
+
+def force_passthrough_translations(translations: dict[str, str], source_mj) -> int:
+    """passthrough 单元永远用原文，旧译文/模型误翻都不生效。"""
+    count = 0
+    for unit in iter_units(source_mj):
+        if is_passthrough_unit(unit.source, unit.kind):
+            if translations.get(unit.uid) != unit.source:
+                translations[unit.uid] = unit.source
+                count += 1
+    return count
 
 
 def restore_reference_blocks(target, reference) -> int:

@@ -597,6 +597,18 @@ def command_local(workdir: Path, base_url: str, model: str, limit: int,
     ordered_units = list(all_units.values())
     order_index = {unit["uid"]: index for index, unit in enumerate(ordered_units)}
     batch = pending[:limit]
+    passthrough = [unit for unit in batch if unit.get("passthrough")]
+    if passthrough:
+        append_translations(workdir, [{
+            "uid": unit["uid"],
+            "zh": str(unit.get("source", "")),
+            "hash": unit_hash(unit, glossary, model),
+            "model": model,
+            "glossary_sha256": glossary_sha(glossary),
+            "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        } for unit in passthrough])
+        batch = [unit for unit in batch if not unit.get("passthrough")]
+        paths.say(f"[本地] 自动放行 {len(passthrough)} 段纯标签/单位/标识符")
     total = len(all_units)
     done_count = total - len(pending)
 

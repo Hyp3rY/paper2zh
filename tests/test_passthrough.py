@@ -15,7 +15,7 @@ import middle  # noqa: E402
 class PassthroughTest(unittest.TestCase):
     def test_safe_labels_pass(self):
         for value in ("(a)", "(unit/s)", "ISSN 1876-1100", "https://example.org/x",
-                      "CFD", "C_T", "α", "°", "a/b"):
+                      "CFD", "eVTOL", "RANS", "C_T", "α", "°", "a/b"):
             self.assertTrue(middle.is_passthrough_unit(value), value)
 
     def test_broken_fragments_do_not_pass(self):
