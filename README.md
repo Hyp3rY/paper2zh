@@ -65,7 +65,7 @@ qa.json          自动检查结果
 [中英对照](samples/complex-demo/翻译结果/complex-demo/中英对照.md) ·
 [样本说明](samples/complex-demo/README.md)
 
-![复杂排版：九面板与行级子图](samples/complex-demo/preview-showcase.webp)
+![原 PDF / 译文 Markdown 对比](samples/complex-demo/preview-comparison-pdf-md.webp)
 
 ## 项目背景
 
