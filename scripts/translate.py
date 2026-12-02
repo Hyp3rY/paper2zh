@@ -594,6 +594,8 @@ def command_local(workdir: Path, base_url: str, model: str, limit: int,
 
     pending, glossary, _ = pending_units(workdir, model)
     all_units = {unit["uid"]: unit for unit in flatten_units(load_chunks(workdir))}
+    ordered_units = list(all_units.values())
+    order_index = {unit["uid"]: index for index, unit in enumerate(ordered_units)}
     batch = pending[:limit]
     total = len(all_units)
     done_count = total - len(pending)
@@ -632,6 +634,20 @@ def command_local(workdir: Path, base_url: str, model: str, limit: int,
         if no_translate:
             system += ("\n以下词不翻译、原样保留："
                        + "、".join(no_translate[:30]))
+        # 跨页/断词处给相邻原文做上下文，但明确不要求翻译上下文。
+        context: list[str] = []
+        pos = order_index.get(uid, -1)
+        if pos > 0 and (unit.get("continues_prev") or unit.get("word_break_prev")):
+            prev = str(ordered_units[pos - 1].get("source", "")).strip()
+            if prev:
+                context.append("上一段末尾（只用于理解，不要翻译）：\n" + prev[-140:])
+        if pos >= 0 and pos + 1 < len(ordered_units) and (unit.get("continues_next") or unit.get("word_break")):
+            nxt = str(ordered_units[pos + 1].get("source", "")).strip()
+            if nxt:
+                context.append("下一段开头（只用于理解，不要翻译）：\n" + nxt[:100])
+        if context:
+            system += "\n\n" + "\n\n".join(context)
+            system += "\n\n只翻译当前段，不要重复上下文，也不要解释。"
         formulas = [str(item) for item in unit.get("formulas", [])]
         if formulas:
             system += ("\n原文包含以下公式，必须原样保留、数量与顺序不变："

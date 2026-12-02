@@ -194,6 +194,31 @@ SENTENCE_EXCEPTION_RE = re.compile(
 )
 
 
+def seam_warnings(zh_mj, source_mj=None) -> list[dict]:
+    """只读巡检跨页/断词接缝，供 agent 定点修，不参与闸门。"""
+    if zh_mj is None or source_mj is None:
+        return []
+    source_units = {unit.uid: unit for unit in middle.iter_units(source_mj)}
+    warnings: list[dict] = []
+    connector_re = re.compile(r"^[或并而且与及至的伴随以及]")
+    for unit in middle.iter_units(zh_mj):
+        source = source_units.get(unit.uid)
+        if source is None or unit.kind != "paragraph":
+            continue
+        text, _ = middle.build_source(middle.spans_of(unit) or [])
+        text = text.strip()
+        detail = ""
+        if getattr(source, "word_break", False):
+            detail = "原文末尾是断词，检查译文是否丢了前半截音节"
+        elif getattr(source, "continues_prev", False) and connector_re.match(text):
+            detail = "这是续句，但译段以连接词开头，可能重复或断句"
+        elif text.endswith("-") and getattr(source, "continues_next", False):
+            detail = "译文以连字符收尾，下一段可能被切断"
+        if detail:
+            warnings.append({"kind": "seam", "uid": unit.uid, "detail": detail})
+    return warnings
+
+
 def table_prose_warnings(source_mj) -> list[dict]:
     """只读检测：MinerU 是否把章节标题/长正文吞进了 table。"""
     from html.parser import HTMLParser
@@ -424,6 +449,14 @@ def main(argv: list[str]) -> int:
     # 降级为 markdown 侧检查，并把降级原因写进 qa.json。
     issues: list[str] = []
     notes: list[str] = []
+    merge_notes = workdir / "merge_notes.json"
+    if merge_notes.is_file():
+        try:
+            loaded_notes = json.loads(merge_notes.read_text(encoding="utf-8"))
+            if isinstance(loaded_notes, list):
+                notes.extend(str(item) for item in loaded_notes if str(item).strip())
+        except (OSError, json.JSONDecodeError):
+            pass
     zh_mj = None
     zh_middle_path = workdir / "middle_json.zh.json"
     if zh_middle_path.is_file():
@@ -522,6 +555,10 @@ def main(argv: list[str]) -> int:
     sentence_uids = [hit.split("（", 1)[0] for hit in sentence_hits]
     gates["sentence"] = {"ok": sentence_ok, "count": len(sentence_hits),
                          "uids": sentence_uids}
+    seam_hits = seam_warnings(zh_mj, source_mj)
+    warnings.extend(seam_hits)
+    if seam_hits:
+        notes.append(f"接缝巡检：{len(seam_hits)} 处，仅提示，按 uid 核对原文")
 
     for warning in warnings:
         notes.append(f"表格可能吞入正文：{warning['table']}（{warning['heading']}…）")

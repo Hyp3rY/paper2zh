@@ -433,6 +433,18 @@ def rename_outputs(workdir: Path) -> list[str]:
     return renamed
 
 
+def _safe_layout(label: str, func, *args, _notes=None, **kwargs):
+    """美化步骤失败不应拦死出稿；记录后继续。"""
+    try:
+        return func(*args, **kwargs)
+    except Exception as exc:  # pydantic ValidationError / 结构异常
+        note = f"{label}失败，已跳过：{type(exc).__name__}: {str(exc)[:180]}"
+        paths.say(f"[合并] {note}")
+        if _notes is not None:
+            _notes.append(note)
+        return None
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description="把译文回填进 middle_json 并渲染成中文 markdown",
@@ -445,6 +457,7 @@ def main(argv: list[str]) -> int:
     paths.setup_stdout()
     workdir = Path(paths.clean_path(args.workdir)).expanduser().resolve()
     paths.set_log_file(workdir / "run.log")
+    layout_notes: list[str] = []
 
     source_dir = workdir / SOURCE_DIR
     middle_path = source_dir / "middle_json.json"
@@ -503,7 +516,8 @@ def main(argv: list[str]) -> int:
                  if stitch_enabled else 0)
     # 用原文识别多子图组：译文里的 (a) 可能已被翻成「子图（a）」
     reference_mj = middle.load_middle(middle_path)
-    moved = middle.relocate_main_captions(zh_mj)
+    moved = _safe_layout("图注归位", middle.relocate_main_captions, zh_mj,
+                         _notes=layout_notes) or 0
     if moved:
         paths.say(f"[合并] 图注归位：{moved} 处")
     restored_refs = middle.restore_reference_blocks(zh_mj, reference_for_cleanup)
@@ -513,8 +527,15 @@ def main(argv: list[str]) -> int:
     # 双语版如果复用它，就会没有子图标签。
     label_mj = middle.load_middle(middle_path)
     middle.apply_translations(label_mj, translations, bilingual=False)
-    zh_renderer, grid_stats = middle.prepare_image_layout(
-        zh_mj, reference=reference_mj, label_reference=label_mj, enabled=grid_enabled)
+    prepared = _safe_layout(
+        "多子图排版", middle.prepare_image_layout,
+        zh_mj, reference=reference_mj, label_reference=label_mj, enabled=grid_enabled,
+        _notes=layout_notes)
+    if prepared is None:
+        layout_notes.append("多子图排版失败，已跳过")
+        zh_renderer, grid_stats = middle.make_image_renderer(), {"groups": 0, "cells": 0}
+    else:
+        zh_renderer, grid_stats = prepared
     zh_md = middle.render_markdown(zh_mj, image_renderer=zh_renderer)
     md_replacements = middle.glossary_replacements(glossary, glossary_variants)
     zh_md, md_fixed = middle.replace_terms_in_text(zh_md, md_replacements)
@@ -528,16 +549,26 @@ def main(argv: list[str]) -> int:
     middle.tidy_punctuation(bilingual_mj)
     if stitch_enabled:
         stitch_continuations(bilingual_mj, translations, bilingual=True, sources=source_texts)
-    middle.relocate_main_captions(bilingual_mj)
+    _safe_layout("双语图注归位", middle.relocate_main_captions, bilingual_mj,
+                 _notes=layout_notes)
     middle.restore_reference_blocks(bilingual_mj, reference_for_cleanup)
-    bi_renderer, _ = middle.prepare_image_layout(
+    prepared_bi = _safe_layout(
+        "双语多子图排版", middle.prepare_image_layout,
         bilingual_mj, reference=middle.load_middle(middle_path),
-        label_reference=bilingual_mj, bilingual_labels=True, enabled=grid_enabled)
+        label_reference=bilingual_mj, bilingual_labels=True, enabled=grid_enabled,
+        _notes=layout_notes)
+    if prepared_bi is None:
+        layout_notes.append("双语多子图排版失败，已跳过")
+        bi_renderer = middle.make_image_renderer()
+    else:
+        bi_renderer, _ = prepared_bi
     bilingual_md = middle.render_markdown(bilingual_mj, image_renderer=bi_renderer)
     bilingual_md, _ = middle.replace_terms_in_text(bilingual_md, md_replacements)
     bilingual_md = github_safe_math(bilingual_md)
     bilingual_md = middle.render_table_math(bilingual_md)
 
+    (workdir / "merge_notes.json").write_text(
+        json.dumps(layout_notes, ensure_ascii=False), encoding="utf-8")
     (workdir / "zh.md").write_text(zh_md, encoding="utf-8")
 
     if getattr(args, "docx", False):
