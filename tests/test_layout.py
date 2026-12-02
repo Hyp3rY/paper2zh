@@ -40,21 +40,21 @@ class MarkdownFigureWidthTest(unittest.TestCase):
             for col in range(2):
                 cells.append({"src": f"{row}-{col}.jpg", "label": "", "top": top,
                               "left": 0.1 + col * 0.4, "width": 0.3})
-        html = middle._grid_html(cells, {"a": "D_y=0", "b": "D_y=0.5R", "c": "D_y=1R"})
+        html = middle._grid_html(cells, {"a": "条件 0", "b": "条件 0.5R", "c": "条件 1R"})
         self.assertEqual(html.count("grid-column:1/-1"), 3)
         self.assertEqual(html.count("(a)"), 1)
-        self.assertIn("D<sub>y</sub>", html)
+        self.assertIn("(a) 条件 0", html)
 
     def test_html_table_inline_math_renders(self):
-        html = middle.render_table_math("<table><tr><td>$C_P$ / $V_\\infty$</td></tr></table>")
-        self.assertIn("C<sub>P</sub>", html)
-        self.assertIn("V<sub>∞</sub>", html)
-        self.assertNotIn("$C_P$", html)
+        html = middle.render_table_math("<table><tr><td>$x_1$ / $v_\\infty$</td></tr></table>")
+        self.assertIn("x<sub>1</sub>", html)
+        self.assertIn("v<sub>∞</sub>", html)
+        self.assertNotIn("$x_1$", html)
 
     def test_label_keeps_subscripts(self):
-        html = middle._label_html("(a) d_y = 0, α_P = 15°")
-        self.assertIn("d<sub>y</sub>", html)
-        self.assertIn("α<sub>P</sub>", html)
+        html = middle._label_html("(a) x_1 = 0, p_2 = 15°")
+        self.assertIn("x<sub>1</sub>", html)
+        self.assertIn("p<sub>2</sub>", html)
 
     def test_grid_is_responsive_and_keeps_labels(self):
         html = middle._grid_html([

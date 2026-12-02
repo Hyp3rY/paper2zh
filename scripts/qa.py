@@ -211,6 +211,9 @@ def sentence_offenders(zh_mj, limit: int | None = None) -> list[str]:
         if getattr(unit, "continues_next", False) or getattr(unit, "continues_prev", False):
             # 跨页断句会在 merge 阶段接回，不能拿接回前的中间文件判它
             continue
+        if re.search(r"\$[^$]*\$\s*$", unit.source):
+            # 句子以行内公式收尾：公式本身就是句子的最后成分
+            continue
         plain = strip_math(unit.source).strip()
         if len(plain) < 30 or not CJK_RE.search(plain):
             continue

@@ -477,8 +477,10 @@ def main(argv: list[str]) -> int:
 
     import translate as translate_mod
     glossary = translate_mod.read_glossary(workdir)
+    glossary_variants = middle.load_glossary_variants(workdir / "glossary_variants.json")
     reference_for_cleanup = middle.load_middle(middle_path)
-    terms_fixed = middle.enforce_glossary(zh_mj, glossary, reference_for_cleanup)
+    terms_fixed = middle.enforce_glossary(
+        zh_mj, glossary, reference_for_cleanup, variants=glossary_variants)
     authors_fixed = middle.fix_author_lines(zh_mj, reference_for_cleanup)
     hyphens_fixed = middle.tidy_punctuation(zh_mj)
     if terms_fixed or authors_fixed or hyphens_fixed:
@@ -507,14 +509,15 @@ def main(argv: list[str]) -> int:
     zh_renderer, grid_stats = middle.prepare_image_layout(
         zh_mj, reference=reference_mj, enabled=grid_enabled)
     zh_md = middle.render_markdown(zh_mj, image_renderer=zh_renderer)
-    md_replacements = middle.glossary_replacements(glossary)
+    md_replacements = middle.glossary_replacements(glossary, glossary_variants)
     zh_md, md_fixed = middle.replace_terms_in_text(zh_md, md_replacements)
 
     bilingual_mj = middle.load_middle(middle_path)
     middle.apply_translations(bilingual_mj, translations, bilingual=True)
     middle.clear_blocks(bilingual_mj, header_keys)
     dedupe_author_prefix(bilingual_mj)
-    middle.enforce_glossary(bilingual_mj, glossary, reference_for_cleanup)
+    middle.enforce_glossary(
+        bilingual_mj, glossary, reference_for_cleanup, variants=glossary_variants)
     middle.tidy_punctuation(bilingual_mj)
     if stitch_enabled:
         stitch_continuations(bilingual_mj, translations, bilingual=True, sources=source_texts)

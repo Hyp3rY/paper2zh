@@ -284,7 +284,7 @@ def validate_unit(unit: dict, zh: str) -> list[str]:
         problems.append("译文是空的")
         return problems
 
-    # 表格里的纯缩写/符号单元格（CFD、UAM、eVTOL…）允许原样保留
+    # 表格里的纯缩写/符号单元格允许原样保留
     acronym_cell = (
         unit.get("kind") == "table_cell"
         and len(source) <= 20

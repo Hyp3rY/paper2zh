@@ -215,6 +215,9 @@ GREEK = {
     "Delta": "Δ", "delta": "δ", "alpha": "α", "beta": "β", "gamma": "γ",
     "rho": "ρ", "mu": "μ", "omega": "ω", "sigma": "σ", "lambda": "λ",
     "theta": "θ", "phi": "φ", "psi": "ψ", "circ": "°", "times": "×",
+    "varDelta": "Δ", "varGamma": "Γ", "varTheta": "Θ", "varLambda": "Λ",
+    "varSigma": "Σ", "varPhi": "Φ", "varPsi": "Ψ", "varOmega": "Ω",
+    "varalpha": "α", "varbeta": "β", "vargamma": "γ", "vardelta": "δ",
     "cdot": "·", "infty": "∞", "leq": "≤", "geq": "≥", "approx": "≈",
 }
 
@@ -227,6 +230,7 @@ def _label_plain(text: str) -> str:
     text = text.replace("^°", "°")
     text = re.sub(r"(?<![A-Za-z])dy(?![A-Za-z])", "d_y", text)
     text = re.sub(r"(?<![A-Za-z])α[pP](?![A-Za-z])", "α_P", text)
+    text = re.sub(r"([ΔΓΘΛΣΦΨΩαβγδθλμνρσφχψω])\s+(?=[A-Za-zΔΓΘΛΣΦΨΩαβγδθλμνρσφχψω])", r"\1", text)
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -368,7 +372,7 @@ def _caption_texts(block: Any) -> list[str]:
 
 def _has_main_caption(block: Any) -> bool:
     # 只认真正的整图图注；OCR 偶尔吞掉 (d) 前缀，
-    # 不能把 "\Delta u - D_y=0.5R" 这种长标签误判成主图注。
+    # 不能把「无编号、但很长的子图说明」误判成主图注。
     return any(re.search(r"(?:Fig\.?|Figure|图)\s*\d+", text, re.I)
                for text in _caption_texts(block))
 
@@ -473,20 +477,30 @@ def detect_figure_grids(reference) -> dict[tuple[int, int], dict]:
     return plan
 
 
-GLOSSARY_VARIANTS = {
-    "blade": ["叶片"],
-    "advancing side": ["前进侧", "推进侧"],
-    "retreating side": ["后退侧", "退行侧"],
-    "angle of attack": ["攻角"],
-    "wake": ["尾流"],
-    "penalty": ["惩罚"],
-    "vertical separation": ["垂向间距", "垂直间距", "垂向距离", "垂直距离"],
-    "vertical separation distance": ["垂向间距", "垂直间距", "垂向距离", "垂直距离"],
-    "vertical distance": ["垂向间距", "垂直间距", "垂向距离", "垂直距离"],
-    "tilting angle of attack": ["倾转迎角", "倾转角"],
-    "tilting angle": ["倾转迎角", "倾转角"],
-}
 TAIL_WORDS = {"distance", "separation", "angle", "length", "coefficient"}
+
+
+def load_glossary_variants(path) -> dict[str, list[str]]:
+    """从用户目录读取 glossary_variants.json，不在代码里内置领域词。"""
+    import json
+    from pathlib import Path
+
+    file = Path(path)
+    if not file.is_file():
+        return {}
+    try:
+        data = json.loads(file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    result: dict[str, list[str]] = {}
+    for term, values in data.items():
+        if isinstance(term, str) and isinstance(values, list):
+            cleaned = [str(value).strip() for value in values if str(value).strip()]
+            if cleaned:
+                result[term.strip().lower().replace("-", " ")] = cleaned
+    return result
 
 
 def _term_keys(term: str) -> list[str]:
@@ -505,24 +519,21 @@ def _term_in_source(term: str, source_norm: str) -> bool:
     return False
 
 
-def _term_variants(term: str) -> list[str]:
-    variants: list[str] = []
+def _term_variants(term: str, variants: dict[str, list[str]] | None = None) -> list[str]:
+    values: list[str] = []
     for key in _term_keys(term):
-        variants.extend(GLOSSARY_VARIANTS.get(key, []))
-    return list(dict.fromkeys(variants))
+        values.extend((variants or {}).get(key, []))
+    return list(dict.fromkeys(values))
 
 
-def glossary_replacements(glossary: dict[str, str]) -> dict[str, str]:
-    """术语表 + 常见变体 → 规范译法。"""
+def glossary_replacements(glossary: dict[str, str],
+                          variants: dict[str, list[str]] | None = None) -> dict[str, str]:
+    """术语表 + 用户提供的变体 → 规范译法。"""
     replacements: dict[str, str] = {}
     for term, canonical in glossary.items():
-        for variant in _term_variants(term):
+        for variant in _term_variants(term, variants):
             if variant and variant != canonical:
                 replacements[variant] = canonical
-    for term, canonical in glossary.items():
-        if term.lower().replace("-", " ") == "advancing side" and canonical == "前行侧":
-            replacements["后退侧"] = "后行侧"
-            replacements["退行侧"] = "后行侧"
     return replacements
 
 
@@ -536,7 +547,8 @@ def replace_terms_in_text(text: str, replacements: dict[str, str]) -> tuple[str,
     return text, changed
 
 
-def enforce_glossary(mj, glossary: dict[str, str], reference=None) -> int:
+def enforce_glossary(mj, glossary: dict[str, str], reference=None,
+                     variants: dict[str, list[str]] | None = None) -> int:
     """按术语表统一译文用词（纯字符串替换，不消耗模型 token）。"""
     ref_blocks = {}
     if reference is not None:
@@ -557,7 +569,7 @@ def enforce_glossary(mj, glossary: dict[str, str], reference=None) -> int:
                 continue
             if not _term_in_source(term, source_norm):
                 continue
-            for variant in _term_variants(term):
+            for variant in _term_variants(term, variants):
                 if variant == canonical:
                     continue
                 for span in spans:
@@ -568,32 +580,12 @@ def enforce_glossary(mj, glossary: dict[str, str], reference=None) -> int:
                         span.content = text.replace(variant, canonical)
                         changed += 1
 
-        # 成对术语：术语表只收了「前行侧」时，把它对应的「后行侧」也统一
-        advancing = ""
-        for term, canonical in glossary.items():
-            if term.lower().replace("-", " ") == "advancing side":
-                advancing = canonical
-                break
-        if advancing == "前行侧":
-            for span in spans:
-                if getattr(span, "type", None) != "text":
-                    continue
-                text = str(span.content)
-                new_text = text.replace("后退侧", "后行侧").replace("退行侧", "后行侧")
-                if new_text != text:
-                    span.content = new_text
-                    changed += 1
-
     # 表格单元格不在 text span 里，单独对表格 HTML 做同样的替换
     replacements: dict[str, str] = {}
     for term, canonical in sorted(glossary.items(), key=lambda item: len(item[0]), reverse=True):
-        for variant in _term_variants(term):
+        for variant in _term_variants(term, variants):
             if variant != canonical:
                 replacements[variant] = canonical
-    for term, canonical in glossary.items():
-        if term.lower().replace("-", " ") == "advancing side" and canonical == "前行侧":
-            replacements["后退侧"] = "后行侧"
-            replacements["退行侧"] = "后行侧"
     if replacements:
         # 先对全篇文本做一次兜底：有些句子把 "advancing side" 简写成 "advancing"，
         # 按原文匹配抓不到，但译文里的变体词本身已经足够明确。
