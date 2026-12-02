@@ -78,7 +78,7 @@ uid / kind / continues_prev / continues_next / source
 
 | 文件 | 大小 | SHA256 |
 |---|---|---|
-| `paper2zh-v1.3.0-win-x64-lite.zip` | 12.6 MB | `47A0F3D78A7DF1C0550F30687996768CD1217F49C0A0AA612F6CC9EA91348B21` |
+| `paper2zh-v1.3.0-win-x64-lite.zip` | 12.6 MB | `5C0D1FAC3F41544E8EE6708754860BDCD66D191E76BC56642F453660309BAE69` |
 
 ## 七、已知限制
 
