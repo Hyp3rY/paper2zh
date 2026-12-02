@@ -110,7 +110,7 @@ def stitch_continuations(mj, translations: dict[str, str], *, bilingual: bool,
             # 页眉、页码、页脚、侧边水印不渲染，直接跳过继续看下一块
             if getattr(next_block, "type", None) == "equation":
                 break
-            if getattr(next_block, "type", None) in (middle.SKIP_BLOCK_TYPES | {"header"}):
+            if getattr(next_block, "type", None) in (middle.SKIP_BLOCK_TYPES | {"header", "page_footnote"}):
                 cursor += 1
                 continue
             # 图注、图片、表格可以夹在两句之间；跳过它们找下一段正文。

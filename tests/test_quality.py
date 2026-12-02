@@ -50,5 +50,13 @@ class AuthorLineValidationTest(unittest.TestCase):
         self.assertTrue(any("中文" in problem for problem in problems))
 
 
+class CitationSubpanelTest(unittest.TestCase):
+    def test_figure_subpanels_count_the_same(self):
+        import qa
+        self.assertEqual(qa.citation_counts("Figs. 7(c) and 7(d)")["fig"], 2)
+        self.assertEqual(qa.citation_counts("图 7(c) 和图 7(d)")["fig"], 2)
+        self.assertEqual(qa.citation_counts("Fig. 7")["fig"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

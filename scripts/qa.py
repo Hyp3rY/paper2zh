@@ -53,8 +53,14 @@ CITE_PATTERNS = {
 }
 CITE_GROUPED = {
     "bracket": re.compile(rf"\[({_NUM_LIST})\]"),
-    "fig": re.compile(rf"\bFigs?\.?\s*({_NUM_LIST})|\bFigures?\s*({_NUM_LIST})", re.I),
-    "fig_zh": re.compile(rf"图\s*[(（]?\s*({_NUM_LIST})\s*[)）]?"),
+    "fig": re.compile(
+        rf"\bFigs?\.?\s*(\d+(?:\s*\([a-zA-Z]\))?(?:\s*(?:,|and|&|to|–|-)\s*\d+(?:\s*\([a-zA-Z]\))?)*)"
+        rf"|\bFigures?\s*(\d+(?:\s*\([a-zA-Z]\))?(?:\s*(?:,|and|&|to|–|-)\s*\d+(?:\s*\([a-zA-Z]\))?)*)",
+        re.I,
+    ),
+    "fig_zh": re.compile(
+        rf"图\s*[(（]?\s*(\d+(?:\s*\([a-zA-Z]\))?(?:\s*(?:、|和|与|及|,|，|and|&|–|-)\s*\d+(?:\s*\([a-zA-Z]\))?)*)"
+    ),
     "table": re.compile(rf"\bTables?\s*({_NUM_LIST})", re.I),
     "table_zh": re.compile(rf"表\s*[(（]?\s*({_NUM_LIST})\s*[)）]?"),
     "eq": re.compile(rf"\bEqs?\.?\s*\(?({_NUM_LIST})|\bEquations?\s*\(?({_NUM_LIST})", re.I),
@@ -135,7 +141,11 @@ def _count_refs(md: str, name: str) -> int:
     total = 0
     for match in CITE_GROUPED[name].finditer(md):
         for group in match.groups():
-            if group:
+            if not group:
+                continue
+            if name in {"fig", "fig_zh"}:
+                total += len(re.findall(r"\d+(?:\s*\([a-zA-Z]\))?", group))
+            else:
                 total += len(_NUM_RE.findall(group))
     return total
 
@@ -410,13 +420,16 @@ def sentence_offenders(zh_mj, source_mj=None, limit: int | None = None) -> list[
     # 续句标记必须在原文上算：中文段落不以小写拉丁字母开头，
     # 拿译文模型算会把所有跨页续句都判成“未完结”。
     source_flags: dict[str, tuple[bool, bool]] = {}
+    source_units: dict[str, object] = {}
     if source_mj is not None:
         try:
             for source_unit in middle.iter_units(source_mj):
+                source_units[source_unit.uid] = source_unit
                 source_flags[source_unit.uid] = (
                     source_unit.continues_prev, source_unit.continues_next)
         except Exception:
             source_flags = {}
+            source_units = {}
     block_order = list(middle.iter_blocks(zh_mj))
     next_type: dict[str, str] = {}
     for index, (page_idx, block_index, _) in enumerate(block_order[:-1]):
@@ -433,6 +446,12 @@ def sentence_offenders(zh_mj, source_mj=None, limit: int | None = None) -> list[
             continue
         if re.search(r"\$[^$]*\$\s*$", unit.source):
             # 句子以行内公式收尾：公式本身就是句子的最后成分
+            continue
+        # 纯作者名行：源文没有句末标点，但不应按“未完结段落”处理
+        source_text = str(getattr(source_units.get(unit.uid), "source", ""))
+        if (len(source_text) <= 200
+                and len(re.findall(r"\b[A-Z][a-z]+\s+[A-Z][a-z]+\b", source_text)) >= 2
+                and not re.search(r"[.!?。！？]", source_text)):
             continue
         plain = strip_math(unit.source).strip()
         if len(plain) < 30 or not CJK_RE.search(plain):
@@ -693,6 +712,8 @@ def main(argv: list[str]) -> int:
         notes.append(f"漏译/重复检查：{len(coverage_hits)} 处，仅提示")
 
     for warning in warnings:
+        if warning.get("kind") != "table_prose":
+            continue
         notes.append(f"表格可能吞入正文：{warning['table']}（{warning['heading']}…）")
 
     # ---- 语言
