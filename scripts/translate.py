@@ -575,7 +575,11 @@ def _is_hy_mt3(model: str) -> bool:
 
 def _hy_mt3_prompt(source: str, scoped: dict[str, str], no_translate: list[str],
                    context: list[str], formulas: list[str]) -> str:
-    """按 Hy-MT3 官方默认翻译/术语模板构造 user prompt。"""
+    """按 Hy-MT3 官方默认翻译/术语模板构造 user prompt。
+
+    这是 paper2zh 的固定模式 v1；改动时必须同步
+    references/hy-mt3-task-examples.md 的「paper2zh 固定模式（v1）」。
+    """
     parts: list[str] = []
     if scoped:
         pairs = "\n".join(f"{term} 翻译成 {value}" for term, value in scoped.items())

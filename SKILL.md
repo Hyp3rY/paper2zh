@@ -290,7 +290,8 @@ paper2zh.cmd local --workdir "<产物目录>" --model "qwen/qwen3.5-9b" --limit 
 参考官方任务示例：
 
 - 本地离线副本：`references/hy-mt3-task-examples.md`
-  （包含默认翻译、术语、风格、个性化、分隔符、结构化数据模板）
+  （包含默认翻译、术语、风格、个性化、分隔符、结构化数据模板，
+  以及 paper2zh 的 Hy-MT3 固定 prompt 契约 v1）
 - 原始出处：<https://github.com/Tencent-Hunyuan/Hy-MT3#hy-mt3-translation-task-instruction-examples-chinese-english-comparison>
 
 ### 4.5 出稿 + 质检
