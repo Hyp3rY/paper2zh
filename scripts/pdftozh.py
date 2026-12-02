@@ -258,6 +258,11 @@ def prepare(args) -> int:
         paths.fail(paths.EXIT_PARSE_FAILED, "解析产物里没有 middle_json.json",
                    "MinerU 版本可能不对，请确认是 4.2.x。")
 
+    import middle
+    repaired = middle.repair_table_prose_file(source_dir / "middle_json.json")
+    if repaired:
+        paths.say(f"[解析] 修复表格吞正文：{repaired} 处（已拆成普通标题/正文块）")
+
     progress.finish_stage(f"[解析] 完成：{pdf.name}")
     progress.set_stage("分块")
 

@@ -772,6 +772,112 @@ def restore_reference_blocks(target, reference) -> int:
     return restored
 
 
+def _table_prose_targets(markup: str) -> tuple[str, str, str]:
+    """返回 (heading, prose, 去掉两类单元格后的 HTML)；没有则空。"""
+    from html.parser import HTMLParser
+
+    class Collector(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.cells: list[str] = []
+            self._in = False
+            self._buf: list[str] = []
+
+        def handle_starttag(self, tag, attrs):
+            if tag.lower() in {"td", "th"}:
+                self._in = True
+                self._buf = []
+
+        def handle_endtag(self, tag):
+            if tag.lower() in {"td", "th"} and self._in:
+                self.cells.append(" ".join("".join(self._buf).split()))
+                self._in = False
+
+        def handle_data(self, data):
+            if self._in:
+                self._buf.append(data)
+
+    collector = Collector()
+    try:
+        collector.feed(markup)
+    except Exception:
+        return "", "", markup
+    heading = ""
+    prose = ""
+    for cell in collector.cells:
+        if not heading and re.match(r"^\d+(?:\.\d+)*\.?\s+[A-Za-z]", cell):
+            heading = cell
+        if len(cell) >= 160 and len(cell.split()) >= 18:
+            prose = cell
+    if not heading or not prose:
+        return "", "", markup
+
+    import html as _html
+
+    def strip_cell(match):
+        attrs, inner = match.group(1), match.group(2)
+        text = " ".join(re.sub(r"<[^>]+>", " ", _html.unescape(inner)).split())
+        if text == heading or text == prose:
+            return f"<td{attrs}></td>"
+        return match.group(0)
+
+    cleaned = re.sub(r"<td\b([^>]*)>(.*?)</td>", strip_cell, markup, flags=re.S | re.I)
+    return heading, prose, cleaned
+
+
+def repair_table_prose_file(path) -> int:
+    """prepare 阶段的保守修复：把 table 吞掉的标题/正文拆成普通块。"""
+    import json
+    from pathlib import Path
+
+    file = Path(path)
+    try:
+        raw = json.loads(file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return 0
+    repaired = 0
+    for page in raw.get("pages", []):
+        blocks = page.get("blocks", [])
+        for block in list(blocks):
+            if block.get("type") != "table":
+                continue
+            body = next((item for item in block.get("content", [])
+                         if item.get("type") == "table_body"), None)
+            if body is None:
+                continue
+            heading, prose, cleaned = _table_prose_targets(str(body.get("content", "")))
+            if not heading or not prose:
+                continue
+            body["content"] = cleaned
+            insert_at = len(blocks)
+            for pos, item in enumerate(blocks):
+                if item.get("type") in {"page_footnote", "footer", "page_number"}:
+                    insert_at = pos
+                    break
+            indices = [int(item.get("index", 0)) for item in blocks if isinstance(item.get("index"), int)]
+            next_index = max(indices, default=0) + 1
+            bbox = block.get("bbox") or [0.1, 0.1, 0.9, 0.9]
+            new_blocks = [
+                {
+                    "type": "paragraph_title", "index": next_index, "bbox": bbox,
+                    "content": [{"type": "text", "content": heading}],
+                    "level": 2,
+                },
+                {
+                    "type": "text", "index": next_index + 1, "bbox": bbox,
+                    "content": [{"type": "text", "content": prose}],
+                },
+            ]
+            blocks[insert_at:insert_at] = new_blocks
+            for block_index, item in enumerate(blocks):
+                item["index"] = block_index
+            repaired += 1
+            break
+    if repaired:
+        file.write_text(json.dumps(raw, ensure_ascii=False, indent=1), encoding="utf-8")
+    return repaired
+
+
 def tidy_punctuation(mj) -> int:
     """中文之间多余的空格连字符：`旋翼 - 机体` → `旋翼-机体`。"""
     changed = 0
@@ -822,6 +928,9 @@ def relocate_main_captions(mj) -> int:
                 continue
             prev = blocks[index - 1] if index > 0 else None
             if prev is None or getattr(prev, "type", None) not in {"image", "chart"}:
+                continue
+            # ChartAnnotationBlock 不能塞进 ImageBlock，只有同类块才能互相搬运图注
+            if getattr(prev, "type", None) != getattr(block, "type", None):
                 continue
             for item in mains:
                 items.remove(item)

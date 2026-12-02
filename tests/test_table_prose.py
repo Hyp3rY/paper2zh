@@ -29,6 +29,30 @@ class TableProseTest(unittest.TestCase):
         self.assertEqual(warnings[0]["table"], "p0b0")
         self.assertEqual(warnings[0]["heading"], "1. Introduction")
 
+    def test_repair_moves_prose_out_of_table(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        import middle
+        raw = {"pages": [{"page_idx": 0, "blocks": [
+            {"type": "table", "index": 0, "bbox": [0, 0, 1, 1], "content": [
+                {"type": "table_body", "index": 0, "content":
+                 "<table><tr><td>1. Introduction</td></tr>"
+                 "<tr><td>" + "This is a long prose sentence. " * 10 + "</td></tr></table>"}
+            ]},
+            {"type": "page_footnote", "index": 1, "bbox": [0, 0, 1, 1],
+             "content": [{"type": "text", "content": "note"}]},
+        ]}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "middle.json"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            self.assertEqual(middle.repair_table_prose_file(path), 1)
+            data = json.loads(path.read_text(encoding="utf-8"))
+            blocks = data["pages"][0]["blocks"]
+            self.assertEqual([b["type"] for b in blocks[:3]],
+                             ["table", "paragraph_title", "text"])
+            self.assertNotIn("1. Introduction", blocks[0]["content"][0]["content"])
+
     def test_normal_notation_table_is_not_flagged(self):
         html = (
             "<table><tr><td>C<sub>P</sub></td><td>power coefficient</td></tr>"
