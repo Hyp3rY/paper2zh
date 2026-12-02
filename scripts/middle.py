@@ -88,7 +88,7 @@ def is_passthrough_unit(text: str, kind: str = "") -> bool:
     # 单个希腊字母、或「字母_下标」这类纯符号
     if re.fullmatch(r"[Α-Ωα-ωΔδ]|[A-Za-z]_[A-Za-z0-9]+", value):
         return True
-    # 全大写缩写，或 eVTOL / RANS 这类“大小写混合但含 ≥2 个大写字母”的缩写；
+    # 全大写缩写，或大小写混合但含 ≥2 个大写字母的短标识符；
     # 不碰 xp/al 这种纯小写碎片。
     if re.fullmatch(r"[A-Z][A-Z0-9-]{1,7}", value):
         return True
