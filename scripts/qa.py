@@ -194,6 +194,68 @@ SENTENCE_EXCEPTION_RE = re.compile(
 )
 
 
+def table_prose_warnings(source_mj) -> list[dict]:
+    """只读检测：MinerU 是否把章节标题/长正文吞进了 table。"""
+    from html.parser import HTMLParser
+
+    class Collector(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.cells: list[str] = []
+            self._in_cell = False
+            self._buf: list[str] = []
+
+        def handle_starttag(self, tag, attrs):
+            if tag.lower() in {"td", "th"}:
+                self._in_cell = True
+                self._buf = []
+
+        def handle_endtag(self, tag):
+            if tag.lower() in {"td", "th"} and self._in_cell:
+                text = " ".join("".join(self._buf).split())
+                if text:
+                    self.cells.append(text)
+                self._in_cell = False
+                self._buf = []
+
+        def handle_data(self, data):
+            if self._in_cell:
+                self._buf.append(data)
+
+    warnings: list[dict] = []
+    for page in source_mj.pages:
+        blocks = list(page.blocks or [])
+        for index, block in enumerate(blocks):
+            if getattr(block, "type", None) != "table":
+                continue
+            body = middle.table_body_item(block)
+            markup = str(getattr(body, "content", "") or "") if body is not None else ""
+            if "<td" not in markup.lower():
+                continue
+            collector = Collector()
+            try:
+                collector.feed(markup)
+            except Exception:
+                continue
+            heading = ""
+            prose = ""
+            for cell in collector.cells:
+                if not heading and re.match(r"^\d+(?:\.\d+)*\.?\s+[A-Za-z]", cell):
+                    heading = cell
+                if len(cell) >= 160 and len(cell.split()) >= 18:
+                    prose = cell
+            if not heading or not prose:
+                continue
+            warnings.append({
+                "kind": "table_prose",
+                "table": f"p{page.page_idx}b{index}",
+                "heading": heading[:80],
+                "chars": len(prose),
+                "detail": "表格单元格含章节标题和长正文；可能是 MinerU 把正文吸进了 table",
+            })
+    return warnings
+
+
 def sentence_offenders(zh_mj, source_mj=None, limit: int | None = None) -> list[str]:
     """找正文里明显没说完的段落。
 
@@ -356,6 +418,7 @@ def main(argv: list[str]) -> int:
         paths.fail(paths.EXIT_QA_FAILED, "还没有中文版.md（或旧名 zh.md），没法质检", "先跑合并（merge）。")
 
     source_mj = middle.load_middle(source_dir / "middle_json.json")
+    warnings = table_prose_warnings(source_mj)
 
     # 中间文件只是「更严格校验」的素材，坏了不能让整个质检崩掉：
     # 降级为 markdown 侧检查，并把降级原因写进 qa.json。
@@ -460,6 +523,9 @@ def main(argv: list[str]) -> int:
     gates["sentence"] = {"ok": sentence_ok, "count": len(sentence_hits),
                          "uids": sentence_uids}
 
+    for warning in warnings:
+        notes.append(f"表格可能吞入正文：{warning['table']}（{warning['heading']}…）")
+
     # ---- 语言
     glossary = read_glossary(workdir)
     residue = english_residue(strip_references(zh_md), glossary)
@@ -512,6 +578,7 @@ def main(argv: list[str]) -> int:
             "rule": "只修 repair_plan 的失败项；qa.json ok 立即停止",
         },
         "notes": notes,
+        "warnings": warnings,
     }
     (workdir / "qa.json").write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
 
