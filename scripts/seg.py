@@ -98,6 +98,8 @@ def main(argv: list[str]) -> int:
                    "文件可能损坏或不是 MinerU 4.2 的产物，请重新解析。")
 
     units = list(middle.iter_units(mj))
+    for unit in units:
+        unit.passthrough = middle.is_passthrough_unit(unit.source, unit.kind)
     chunks = build_chunks(units)
     glossary = read_glossary(Path(args.glossary) if args.glossary else None)
 

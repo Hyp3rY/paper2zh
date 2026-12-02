@@ -57,6 +57,43 @@ CAPTION_ITEM_TYPES = {"image_caption", "table_caption", "chart_caption", "table_
 TRANSLATABLE_SPAN_TYPES = {"text", "equation_inline"}
 
 
+PASSTHROUGH_LABEL_RE = re.compile(r"^[（(]\s*[a-zA-Z0-9]{1,3}\s*[)）]$")
+PASSTHROUGH_ID_RE = re.compile(
+    r"^(?:ISSN|ISBN|DOI|ORCID|arXiv|PMID|PMC|NCT|ISO|IEC)\b", re.I
+)
+PASSTHROUGH_URL_RE = re.compile(
+    r"^(?:https?://|www\.|10\.\d{4}/|[\w.+-]+@[\w-]+\.[\w.]+)", re.I
+)
+PASSTHROUGH_SYMBOL_RE = re.compile(r"^[\s\d.,;:()（）\[\]°%+\-/]+$")
+PASSTHROUGH_UNIT_RE = re.compile(
+    r"^[（(]?\s*(?:[A-Za-z]{1,5}/[A-Za-z0-9³²·*]+|[A-Z][A-Za-z]{0,2}|[°%]C?)\s*[)）]?$"
+)
+
+
+def is_passthrough_unit(text: str, kind: str = "") -> bool:
+    """只放行信息量为零的标签/单位/标识符；不放 xp/al/,min/,max。"""
+    value = str(text).strip()
+    if not value or len(value) > 80:
+        return False
+    if PASSTHROUGH_LABEL_RE.match(value):
+        return True
+    if PASSTHROUGH_UNIT_RE.match(value):
+        return True
+    if PASSTHROUGH_ID_RE.match(value):
+        return True
+    if PASSTHROUGH_URL_RE.match(value):
+        return True
+    if PASSTHROUGH_SYMBOL_RE.match(value):
+        return True
+    # 单个希腊字母、或「字母_下标」这类纯符号
+    if re.fullmatch(r"[Α-Ωα-ωΔδ]|[A-Za-z]_[A-Za-z0-9]+", value):
+        return True
+    # 全大写缩写，不碰 xp/al
+    if re.fullmatch(r"[A-Z][A-Z0-9-]{1,7}", value):
+        return True
+    return False
+
+
 @dataclass
 class Unit:
     """一个翻译单元：一段可以独立翻译、独立回填的文字。"""
@@ -73,6 +110,7 @@ class Unit:
     end: int = -1
     continues_prev: bool = False   # 与上一段是同一句（PDF 分页/分块切断）
     continues_next: bool = False
+    passthrough: bool = False      # 纯标签/单位/标识符，不送翻译模型
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -88,6 +126,7 @@ class Unit:
             "end": self.end,
             "continues_prev": self.continues_prev,
             "continues_next": self.continues_next,
+            "passthrough": self.passthrough,
         }
 
 

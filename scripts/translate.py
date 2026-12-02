@@ -219,8 +219,26 @@ def command_next(workdir: Path, limit: int, model: str, as_json: bool,
         return paths.EXIT_BAD_USAGE
     model = resolve_model(workdir, model)
     pending, glossary, done = pending_units(workdir, model)
-    batch = pending[:limit]
     units_total = len(translation_units(workdir))
+    passthrough = [unit for unit in pending if unit.get("passthrough")]
+    if passthrough:
+        append_translations(workdir, [{
+            "uid": unit["uid"],
+            "zh": str(unit.get("source", "")),
+            "hash": unit_hash(unit, glossary, model),
+            "model": model,
+            "glossary_sha256": glossary_sha(glossary),
+            "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        } for unit in passthrough])
+        pending = [unit for unit in pending if not unit.get("passthrough")]
+        (workdir / ".passthrough.json").write_text(
+            json.dumps([{"uid": unit["uid"], "kind": unit.get("kind", ""),
+                         "source": unit.get("source", "")} for unit in passthrough],
+                       ensure_ascii=False, indent=1),
+            encoding="utf-8",
+        )
+        paths.say(f"[翻译] 自动放行 {len(passthrough)} 段纯标签/单位/标识符")
+    batch = pending[:limit]
     done_count = units_total - len(pending)
     # 只发「本批真的会用到」的术语：8 批发 8 遍 68 条术语纯属浪费 token
     batch_sources = " ".join(str(unit.get("source", "")) for unit in batch).lower()
@@ -309,7 +327,7 @@ def validate_unit(unit: dict, zh: str) -> list[str]:
         and len(source) <= 20
         and re.fullmatch(r"[A-Za-z0-9 .\-]+", source.strip()) is not None
     )
-    # 子图标号 (a)、单位 (rad/s)、型号 NACA 23015 这类「标签」允许原样交回：
+    # 子图标号、纯单位、纯型号这类「标签」允许原样交回：
     #   - 整串没有 ≥3 个字母的英文单词；或
     #   - 是 caption / table_cell 且很短、不含两个英文单词组成的短语
     # 这样就不会再逼 agent 把 (a) 硬写成「子图（a）」来讨好校验器。

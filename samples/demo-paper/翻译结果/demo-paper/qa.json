@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated_at": "2026-12-02T06:35:52Z",
+ "generated_at": "2026-12-02T06:58:50Z",
  "ok": true,
  "gates": {
   "formula": {
@@ -43,7 +43,8 @@
   },
   "sentence": {
    "ok": true,
-   "count": 0
+   "count": 0,
+   "uids": []
   },
   "language": {
    "ok": true,
@@ -54,5 +55,6 @@
   }
  },
  "issues": [],
+ "issue_uids": [],
  "notes": []
 }
