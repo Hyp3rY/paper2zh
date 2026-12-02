@@ -219,6 +219,125 @@ def seam_warnings(zh_mj, source_mj=None) -> list[dict]:
     return warnings
 
 
+def _unit_map(mj) -> dict[str, object]:
+    return {unit.uid: unit for unit in middle.iter_units(mj)}
+
+
+def term_compliance_warnings(zh_mj, source_mj, glossary, variants) -> list[dict]:
+    """术语命中原文但译文没出现规范译法/已知变体；只提示。"""
+    if zh_mj is None or source_mj is None or not glossary:
+        return []
+    source_units = _unit_map(source_mj)
+    warnings: list[dict] = []
+    for unit in middle.iter_units(zh_mj):
+        source_unit = source_units.get(unit.uid)
+        if source_unit is None:
+            continue
+        source, _ = middle.build_source(middle.spans_of(source_unit) or [])
+        target, _ = middle.build_source(middle.spans_of(unit) or [])
+        if not source or not target or source.strip() == target.strip():
+            continue
+        source_norm = source.replace("-", " ")
+        for term, canonical in glossary.items():
+            if not canonical or not middle._term_in_source(term, source_norm):
+                continue
+            allowed = [canonical] + middle._term_variants(term, variants)
+            if any(value and value in target for value in allowed):
+                continue
+            warnings.append({
+                "kind": "term_missing",
+                "uid": unit.uid,
+                "term": term,
+                "expected": canonical,
+                "detail": "原文命中术语，但译文没有规范译法或已知变体",
+            })
+            if len(warnings) >= 50:
+                return warnings
+    return warnings
+
+
+NUM_TOKEN_RE = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def _number_tokens(text: str) -> set[str]:
+    plain = strip_math(str(text))
+    plain = re.sub(r"\[[^\]]{1,40}\]", " ", plain)  # 文献引用 [12]
+    plain = URL_RE.sub(" ", plain)
+    return {token.replace(",", "") for token in NUM_TOKEN_RE.findall(plain)}
+
+
+def number_warnings(zh_mj, source_mj) -> list[dict]:
+    """原文数字在译文中消失时提示；不比较公式内数字。"""
+    if zh_mj is None or source_mj is None:
+        return []
+    source_units = _unit_map(source_mj)
+    warnings: list[dict] = []
+    for unit in middle.iter_units(zh_mj):
+        source_unit = source_units.get(unit.uid)
+        if source_unit is None:
+            continue
+        source, _ = middle.build_source(middle.spans_of(source_unit) or [])
+        target, _ = middle.build_source(middle.spans_of(unit) or [])
+        if not source or not target:
+            continue
+        missing = sorted(_number_tokens(source) - _number_tokens(target))
+        if not missing:
+            continue
+        warnings.append({
+            "kind": "number_missing",
+            "uid": unit.uid,
+            "numbers": missing[:12],
+            "detail": "原文数字在译文中没有找到，检查数值、范围和单位",
+        })
+        if len(warnings) >= 50:
+            break
+    return warnings
+
+
+def coverage_warnings(workdir: Path, source_mj, zh_mj) -> list[dict]:
+    """漏译/空译/重复译文提示；不替代语言闸门。"""
+    if source_mj is None or zh_mj is None:
+        return []
+    translations: dict[str, str] = {}
+    path = workdir / "translations.jsonl"
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if row.get("uid"):
+                translations[str(row["uid"])] = str(row.get("zh", ""))
+    source_units = _unit_map(source_mj)
+    seen: dict[str, str] = {}
+    warnings: list[dict] = []
+    for unit in middle.iter_units(zh_mj):
+        source_unit = source_units.get(unit.uid)
+        if source_unit is None:
+            continue
+        source, _ = middle.build_source(middle.spans_of(source_unit) or [])
+        target, _ = middle.build_source(middle.spans_of(unit) or [])
+        if not source or not target:
+            continue
+        uid = unit.uid
+        if uid in translations and not translations[uid].strip():
+            warnings.append({"kind": "empty_translation", "uid": uid,
+                             "detail": "translations.jsonl 里是空译文"})
+        elif uid not in translations and len(source) >= 40 and re.search(r"[A-Za-z]{3,}", source):
+            warnings.append({"kind": "missing_translation", "uid": uid,
+                             "detail": "没有找到该 unit 的译文记录"})
+        normalized = " ".join(target.split())
+        if len(normalized) >= 40 and normalized in seen and seen[normalized] != uid:
+            warnings.append({"kind": "duplicate_translation", "uid": uid,
+                             "other": seen[normalized],
+                             "detail": "两个不同 unit 的译文完全相同"})
+        else:
+            seen.setdefault(normalized, uid)
+        if len(warnings) >= 50:
+            break
+    return warnings
+
+
 def table_prose_warnings(source_mj) -> list[dict]:
     """只读检测：MinerU 是否把章节标题/长正文吞进了 table。"""
     from html.parser import HTMLParser
@@ -560,11 +679,23 @@ def main(argv: list[str]) -> int:
     if seam_hits:
         notes.append(f"接缝巡检：{len(seam_hits)} 处，仅提示，按 uid 核对原文")
 
+    glossary = read_glossary(workdir)
+    variants = middle.load_glossary_variants(workdir / "glossary_variants.json")
+    term_hits = term_compliance_warnings(zh_mj, source_mj, glossary, variants)
+    number_hits = number_warnings(zh_mj, source_mj)
+    coverage_hits = coverage_warnings(workdir, source_mj, zh_mj)
+    warnings.extend(term_hits + number_hits + coverage_hits)
+    if term_hits:
+        notes.append(f"术语贴合检查：{len(term_hits)} 处，仅提示")
+    if number_hits:
+        notes.append(f"数字一致性检查：{len(number_hits)} 处，仅提示")
+    if coverage_hits:
+        notes.append(f"漏译/重复检查：{len(coverage_hits)} 处，仅提示")
+
     for warning in warnings:
         notes.append(f"表格可能吞入正文：{warning['table']}（{warning['heading']}…）")
 
     # ---- 语言
-    glossary = read_glossary(workdir)
     residue = english_residue(strip_references(zh_md), glossary)
     language_ok = residue["ratio"] <= 0.05
     offenders = language_offenders(zh_mj, glossary) if zh_mj is not None else []
