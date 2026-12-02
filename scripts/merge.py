@@ -433,6 +433,17 @@ def rename_outputs(workdir: Path) -> list[str]:
     return renamed
 
 
+STRAY_LABEL_RE = re.compile(
+    r"(</div>)\s*\n(?:\s*[A-Z][A-Z0-9-]{1,7}\s*\n)+(?=\s*(?:Fig\.|Figure|图))",
+    re.M,
+)
+
+
+def strip_stray_figure_labels(md: str) -> str:
+    """删掉 grid 与主图注之间残留的 PIV/DUST 这类短标签行。"""
+    return STRAY_LABEL_RE.sub(r"\1\n", md)
+
+
 def _safe_layout(label: str, func, *args, _notes=None, **kwargs):
     """美化步骤失败不应拦死出稿；记录后继续。"""
     try:
@@ -571,6 +582,7 @@ def main(argv: list[str]) -> int:
     bilingual_md, _ = middle.replace_terms_in_text(bilingual_md, md_replacements)
     bilingual_md = github_safe_math(bilingual_md)
     bilingual_md = middle.render_table_math(bilingual_md)
+    bilingual_md = strip_stray_figure_labels(bilingual_md)
 
     (workdir / "merge_notes.json").write_text(
         json.dumps(layout_notes, ensure_ascii=False), encoding="utf-8")

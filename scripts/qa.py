@@ -183,6 +183,11 @@ def citation_counts(md: str) -> dict[str, int]:
     }
 
 
+def figure_number_set(md: str) -> set[str]:
+    """图号集合：忽略子图 (a)/(b) 的拆分写法差异。"""
+    return set(re.findall(r"(?:Figs?\.?|Figures?|图)\s*(\d+)", md))
+
+
 def strip_math(text: str) -> str:
     """把行间/行内公式连同 LaTeX 命令名一起剥掉。
 
@@ -695,6 +700,10 @@ def main(argv: list[str]) -> int:
     src_cites = citation_counts(source_md)
     zh_cites = citation_counts(zh_md)
     cite_ok = src_cites == zh_cites
+    if not cite_ok and src_cites.get("fig") != zh_cites.get("fig"):
+        if figure_number_set(source_md) == figure_number_set(zh_md):
+            cite_ok = True
+            notes.append("图号集合一致；子图引用拆分方式不同，不阻断 citation")
     cite_units = citation_unit_diff(workdir)
     if not cite_ok:
         diff = {k: (src_cites[k], zh_cites[k]) for k in src_cites if src_cites[k] != zh_cites[k]}

@@ -994,6 +994,14 @@ def prepare_image_layout(mj, *, reference=None, label_reference=None,
             by_source[source] = entry["html"]
             stats["cells"] += 1
 
+        # 组内非末尾 cell（包括色标小图）只负责占位，所有 caption 都不该单独渲染。
+        if not entry.get("html"):
+            block.content = [
+                item for item in (block.content or [])
+                if getattr(item, "type", None) not in {"image_caption", "chart_caption"}
+            ]
+            continue
+
         kept = []
         for item in block.content or []:
             if getattr(item, "type", None) not in {"image_caption", "chart_caption"}:
