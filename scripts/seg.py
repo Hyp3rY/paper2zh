@@ -160,6 +160,10 @@ STOPWORDS = {
     "did", "one", "two", "three", "all", "any", "how", "who", "what", "about", "above",
     "after", "before", "due", "since", "upon", "via", "per", "well", "also", "been",
     "being", "between", "during", "through", "without", "these", "those", "such", "of",
+    "a", "an", "in", "to", "at", "on", "by", "is", "as", "or", "if", "be", "do", "does",
+    "remained", "remain", "increased", "increase", "investigated", "investigate",
+    "observed", "observe", "measured", "measure", "compared", "compare",
+    "considered", "consider", "performed", "perform", "obtained", "obtain",
 }
 
 

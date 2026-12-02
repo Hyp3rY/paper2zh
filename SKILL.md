@@ -181,10 +181,13 @@ encoder,编码器
 paper2zh.cmd next --workdir "<产物目录>" --limit 8 --json
 ```
 
-返回 JSON：`units[]` 里每段有 `uid`、`source`、`kind`，以及两个断句标记：
+返回 JSON：`units[]` 里每段有 `uid`、`source`、`kind`，以及断句/断词标记：
 
 - `continues_prev: true`：这一段是上一段没说完的续句（PDF 分页/分块切断）；
-- `continues_next: true`：这一段没写完，下一段接着写。
+- `continues_next: true`：这一段没写完，下一段接着写；
+- `word_break: true`：本段末尾有被 PDF 断词截断的英文单词，下一段开头的
+  `word_break_prev` 是同一个单词的后半截。翻译时要把两半当成一个词，
+  例如 `ve-` + `locity` 应按 `velocity` 处理，不要丢掉前半截或逐字硬拼。
 
 想省 token 时用 `--brief`：只输出 `uid/kind/flags/source`，不重复下发
 `glossary` 和 `instructions`，适合连续多批。`remaining` 是**本批之后**的剩余数，
@@ -261,7 +264,8 @@ JSON 里 **LaTeX 反斜杠要写成 `\\`，中文里的英文双引号 `"` 也�
 paper2zh.cmd local --workdir "<产物目录>" --model "qwen/qwen3.5-9b" --limit 20
 ```
 
-- 脚本逐段调用 LM Studio 原生 `/api/v1/chat`（`reasoning: off`），每段只带原文和本段术语，
+- 脚本逐段调用 LM Studio 原生 `/api/v1/chat`（Qwen 系会发 `reasoning: off`；纯翻译模型
+  不认该字段时，工具会自动去掉它重试一次），每段只带原文和本段术语，
   单次上下文约 500 token，所以 8k 上下文也够；
 - 前提：LM Studio 的本地服务已启动（默认 `http://127.0.0.1:1234`）且模型已加载；
 - 退出码 6 表示有段落被校验退回，重跑一次或按输出里的 uid 检查；

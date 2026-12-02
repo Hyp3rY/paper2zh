@@ -111,6 +111,8 @@ class Unit:
     continues_prev: bool = False   # 与上一段是同一句（PDF 分页/分块切断）
     continues_next: bool = False
     passthrough: bool = False      # 纯标签/单位/标识符，不送翻译模型
+    word_break: bool = False       # 本段末尾的英文单词被 PDF 断词截断
+    word_break_prev: bool = False  # 上一段末尾的单词在本段开头继续
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -127,6 +129,8 @@ class Unit:
             "continues_prev": self.continues_prev,
             "continues_next": self.continues_next,
             "passthrough": self.passthrough,
+            "word_break": self.word_break,
+            "word_break_prev": self.word_break_prev,
         }
 
 
@@ -1249,6 +1253,9 @@ def _mark_continuations(units: list[Unit]) -> None:
             continue
         unit.continues_next = True
         nxt.continues_prev = True
+        if re.search(r"[A-Za-z]-$", unit.source.strip()):
+            unit.word_break = True
+            nxt.word_break_prev = True
 
 
 def iter_units(mj) -> Iterator[Unit]:

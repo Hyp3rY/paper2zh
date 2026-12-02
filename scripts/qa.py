@@ -194,13 +194,23 @@ SENTENCE_EXCEPTION_RE = re.compile(
 )
 
 
-def sentence_offenders(zh_mj, limit: int | None = None) -> list[str]:
+def sentence_offenders(zh_mj, source_mj=None, limit: int | None = None) -> list[str]:
     """找正文里明显没说完的段落。
 
     保守规则：只查 paragraph；有中文、长度 >= 30、结尾没有句末标点，
     且不是关键词/作者/机构地址这类天然无句号的段落。
     """
     found: list[str] = []
+    # 续句标记必须在原文上算：中文段落不以小写拉丁字母开头，
+    # 拿译文模型算会把所有跨页续句都判成“未完结”。
+    source_flags: dict[str, tuple[bool, bool]] = {}
+    if source_mj is not None:
+        try:
+            for source_unit in middle.iter_units(source_mj):
+                source_flags[source_unit.uid] = (
+                    source_unit.continues_prev, source_unit.continues_next)
+        except Exception:
+            source_flags = {}
     block_order = list(middle.iter_blocks(zh_mj))
     next_type: dict[str, str] = {}
     for index, (page_idx, block_index, _) in enumerate(block_order[:-1]):
@@ -208,7 +218,11 @@ def sentence_offenders(zh_mj, limit: int | None = None) -> list[str]:
     for unit in middle.iter_units(zh_mj):
         if unit.kind != "paragraph":
             continue
-        if getattr(unit, "continues_next", False) or getattr(unit, "continues_prev", False):
+        flags = source_flags.get(unit.uid)
+        if flags is None:
+            flags = (getattr(unit, "continues_prev", False),
+                     getattr(unit, "continues_next", False))
+        if any(flags):
             # 跨页断句会在 merge 阶段接回，不能拿接回前的中间文件判它
             continue
         if re.search(r"\$[^$]*\$\s*$", unit.source):
@@ -432,7 +446,7 @@ def main(argv: list[str]) -> int:
     gates["citation"] = {"ok": cite_ok, "source": src_cites, "zh": zh_cites, "uids": cite_units}
 
     # ---- 句子完整性
-    sentence_hits = sentence_offenders(zh_mj) if zh_mj is not None else []
+    sentence_hits = sentence_offenders(zh_mj, source_mj) if zh_mj is not None else []
     sentence_ok = not sentence_hits
     if not sentence_ok:
         issues.append(

@@ -267,6 +267,8 @@ def command_next(workdir: Path, limit: int, model: str, as_json: bool,
                 f"== {unit['uid']} [{unit.get('kind','')}] "
                 f"prev={int(bool(unit.get('continues_prev')))} "
                 f"next={int(bool(unit.get('continues_next')))} "
+                f"wb={int(bool(unit.get('word_break')))} "
+                f"wp={int(bool(unit.get('word_break_prev')))} "
                 f"len={unit.get('chars', 0)}"
             )
             lines.append(str(unit.get("source", "")))
@@ -447,14 +449,29 @@ def _native_chat(base_url: str, model: str, system: str, user: str,
     request = urllib.request.Request(
         url, data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"})
+    def send(body: dict) -> dict:
+        req = urllib.request.Request(
+            url, data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=300) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", "replace")[:400]
+            raise RuntimeError(f"HTTP {exc.code}: {detail}") from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise RuntimeError(f"连不上本地模型：{exc}") from exc
+
     try:
-        with urllib.request.urlopen(request, timeout=300) as response:
-            data = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", "replace")[:200]
-        raise RuntimeError(f"HTTP {exc.code}: {detail}") from exc
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise RuntimeError(f"连不上本地模型：{exc}") from exc
+        data = send(payload)
+    except RuntimeError as exc:
+        # 纯翻译模型（如 hy-mt3）不暴露 reasoning 配置，LM Studio 直接 400。
+        # 去掉该字段重试一次；Qwen 系仍按原配置走。
+        text = str(exc)
+        if "reasoning" not in text.lower() or "HTTP 4" not in text:
+            raise
+        payload.pop("reasoning", None)
+        data = send(payload)
 
     parts = [item.get("content", "") for item in data.get("output", [])
              if item.get("type") == "message"]
