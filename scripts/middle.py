@@ -522,6 +522,26 @@ def detect_figure_grids(reference, label_reference=None, bilingual_labels=False)
                     if match:
                         first_sub = match.group(1).lower()
                         break
+                # 主图注挂在当前图最后一张上：若下一张从 (a) 开始，或先遇到
+                # 下一幅主图注，就在当前张结束本组。
+                if main and sub and first_sub != "a" and position + 1 < len(run):
+                    next_letter = None
+                    for _, following in run[position + 1:]:
+                        texts = _caption_texts(following)
+                        for text in texts:
+                            match = re.match(r"^[（(]\s*([a-zA-Z])\s*[)）]", text.strip())
+                            if match:
+                                next_letter = match.group(1).lower()
+                                break
+                        if next_letter is not None:
+                            break
+                        if _has_main_caption(following):
+                            next_letter = ""
+                            break
+                    if next_letter in {"a", ""}:
+                        segments.append(run[start:position + 1])
+                        start = position + 1
+                        continue
                 if main and sub and first_sub == "a" and position + 1 < len(run):
                     # 这一张同时带着上一幅图的整图图注和下一幅图的 (a)：
                     # 它是下一幅图的第一张，不能并进当前组。
