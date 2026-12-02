@@ -30,6 +30,18 @@ class FakeResponse:
         return json.dumps(self.payload).encode("utf-8")
 
 
+class HyMT3PromptTest(unittest.TestCase):
+    def test_official_default_and_terminology_prompt(self):
+        prompt = translate._hy_mt3_prompt(
+            "source text", {"term": "术语"}, ["KEEP"], ["previous context"], ["$x$"])
+        self.assertIn("参考下面的翻译", prompt)
+        self.assertIn("term 翻译成 术语", prompt)
+        self.assertIn("将以下文本翻译为简体中文", prompt)
+        self.assertIn("KEEP", prompt)
+        self.assertIn("$x$", prompt)
+        self.assertTrue(prompt.endswith("source text"))
+
+
 class LocalChatRetryTest(unittest.TestCase):
     def test_reasoning_rejected_then_retried(self):
         calls = []

@@ -461,7 +461,9 @@ def read_translation_dir(directory: Path) -> dict[str, str]:
 
 
 def _native_chat(base_url: str, model: str, system: str, user: str,
-                 temperature: float, max_tokens: int = 2048) -> tuple[str, dict]:
+                 temperature: float, max_tokens: int = 2048,
+                 top_p: float | None = None, top_k: int | None = None,
+                 repetition_penalty: float | None = None) -> tuple[str, dict]:
     """调用 LM Studio 原生 /api/v1/chat（可关闭 thinking）。"""
     url = base_url.rstrip("/") + "/api/v1/chat"
     payload = {
@@ -473,6 +475,12 @@ def _native_chat(base_url: str, model: str, system: str, user: str,
         "max_output_tokens": max_tokens,
         "stream": False,
     }
+    if top_p is not None:
+        payload["top_p"] = top_p
+    if top_k is not None:
+        payload["top_k"] = top_k
+    if repetition_penalty is not None:
+        payload["repetition_penalty"] = repetition_penalty
     request = urllib.request.Request(
         url, data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"})
@@ -489,16 +497,28 @@ def _native_chat(base_url: str, model: str, system: str, user: str,
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise RuntimeError(f"连不上本地模型：{exc}") from exc
 
-    try:
-        data = send(payload)
-    except RuntimeError as exc:
-        # 某些纯翻译模型不暴露 reasoning 配置，LM Studio 会直接返回 400。
-        # 去掉该字段重试一次；Qwen 系仍按原配置走。
-        text = str(exc)
-        if "reasoning" not in text.lower() or "HTTP 4" not in text:
-            raise
-        payload.pop("reasoning", None)
-        data = send(payload)
+    optional = ["reasoning", "repetition_penalty", "top_k", "top_p"]
+    data = None
+    for attempt in range(len(optional) + 1):
+        try:
+            data = send(payload)
+            break
+        except RuntimeError as exc:
+            # 某些纯翻译模型不暴露 reasoning；部分 LM Studio 版本也不接受官方推荐采样键。
+            # 只要 400 明确点名某个可选字段，就移除该字段继续重试。
+            text = str(exc)
+            if "HTTP 4" not in text or attempt >= len(optional):
+                raise
+            removed = False
+            for key in optional:
+                if key in payload and (key in text.lower() or f"'{key}'" in text):
+                    payload.pop(key, None)
+                    removed = True
+                    break
+            if not removed:
+                raise
+    if data is None:
+        raise RuntimeError("本地模型没有返回结果")
 
     parts = [item.get("content", "") for item in data.get("output", [])
              if item.get("type") == "message"]
@@ -547,6 +567,29 @@ def command_probe(base_url: str = "", json_out: bool = False) -> int:
         print(json.dumps({"found": bool(services), "services": services},
                          ensure_ascii=False, indent=1))
     return paths.EXIT_OK
+
+
+def _is_hy_mt3(model: str) -> bool:
+    return "hy-mt3" in model.lower()
+
+
+def _hy_mt3_prompt(source: str, scoped: dict[str, str], no_translate: list[str],
+                   context: list[str], formulas: list[str]) -> str:
+    """按 Hy-MT3 官方默认翻译/术语模板构造 user prompt。"""
+    parts: list[str] = []
+    if scoped:
+        pairs = "\n".join(f"{term} 翻译成 {value}" for term, value in scoped.items())
+        parts.append("参考下面的翻译：\n" + pairs)
+    if no_translate:
+        parts.append("以下词不翻译、原样保留：" + "、".join(no_translate[:30]))
+    if context:
+        parts.append("【上下文，仅用于理解，不要翻译】\n" + "\n\n".join(context))
+    if formulas:
+        parts.append("【格式要求】原文中的 $...$ 必须原样保留，数量与顺序不变；"
+                     "本段公式：" + "；".join(formulas[:20])
+                     + "。只翻译当前段，不要解释，不要重复上下文。")
+    parts.append("将以下文本翻译为简体中文，注意只需要输出翻译后的结果，不要额外解释：\n\n" + source)
+    return "\n\n".join(parts)
 
 
 def command_local(workdir: Path, base_url: str, model: str, limit: int,
@@ -637,6 +680,7 @@ def command_local(workdir: Path, base_url: str, model: str, limit: int,
         unit = all_units.get(uid, row)
         source = str(unit.get("source", ""))
         scoped = scoped_glossary(glossary, source)
+        hy_mt3 = _is_hy_mt3(model)
         note = "；".join(f"{term}→{value}" for term, value in scoped.items())
         system = ("你是学术论文翻译。把用户给的英文原文翻成简体中文，只输出译文，不要解释、"
                   "不要 markdown。原文里的 $...$ 是行内公式，必须原样保留，数量与顺序不变；"
@@ -657,22 +701,32 @@ def command_local(workdir: Path, base_url: str, model: str, limit: int,
             nxt = str(ordered_units[pos + 1].get("source", "")).strip()
             if nxt:
                 context.append("下一段开头（只用于理解，不要翻译）：\n" + nxt[:100])
-        if context:
+        if context and not hy_mt3:
             system += "\n\n" + "\n\n".join(context)
             system += "\n\n只翻译当前段，不要重复上下文，也不要解释。"
         formulas = [str(item) for item in unit.get("formulas", [])]
-        if formulas:
+        if formulas and not hy_mt3:
             system += ("\n原文包含以下公式，必须原样保留、数量与顺序不变："
                        + "；".join(formulas[:20]))
+        if hy_mt3:
+            system = ""
+            hy_user = _hy_mt3_prompt(source, scoped, no_translate, context, formulas)
 
         zh = ""
         problems: list[str] = []
         for attempt in range(1, 4):
-            user = source
+            user = hy_user if hy_mt3 else source
             if attempt > 1:
                 user += "\n\n上次译文不合格：" + "；".join(problems) + "\n请重译，只输出译文。"
             try:
-                zh, stats = _native_chat(base_url, model, system, user, temperature)
+                if hy_mt3:
+                    zh, stats = _native_chat(
+                        base_url, model, system, user,
+                        0.7 if abs(temperature - 0.2) < 1e-6 else temperature,
+                        max_tokens=4096, top_p=0.6, top_k=20,
+                        repetition_penalty=1.05)
+                else:
+                    zh, stats = _native_chat(base_url, model, system, user, temperature)
             except RuntimeError as exc:
                 problems = [str(exc)]
                 continue

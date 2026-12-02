@@ -275,6 +275,21 @@ paper2zh.cmd local --workdir "<产物目录>" --model "qwen/qwen3.5-9b" --limit 
 - 退出码 6 表示有段落被校验退回，重跑一次或按输出里的 uid 检查；
 - 翻完照常 `paper2zh.cmd finish`，质检和产物完全一样。
 
+**Hy-MT3 系列**会自动改用官方翻译任务模板：
+
+- 不再发送自定义 system prompt；
+- user prompt 使用官方默认模板：
+  `将以下文本翻译为简体中文，注意只需要输出翻译后的结果，不要额外解释：`
+- 术语表使用官方格式：
+  `参考下面的翻译：term 翻译成 术语`
+- 公式、术语、上下文要求放在同一 user prompt 里；
+- 本地调用参数按官方 7B 推荐：`temperature=0.7`、`top_p=0.6`、`top_k=20`、
+  `repetition_penalty=1.05`、`max_output_tokens=4096`。
+  如果用户显式传了非默认 `--temperature`，仍尊重用户值。
+
+参考官方任务示例：
+<https://github.com/Tencent-Hunyuan/Hy-MT3#hy-mt3-translation-task-instruction-examples-chinese-english-comparison>
+
 ### 4.5 出稿 + 质检
 
 ```cmd
