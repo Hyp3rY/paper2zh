@@ -197,7 +197,8 @@ def pending_units(workdir: Path, model: str) -> tuple[list[dict], dict[str, str]
 
 
 def command_next(workdir: Path, limit: int, model: str, as_json: bool,
-                 out: Path | None = None, allow_agent: bool = False) -> int:
+                 out: Path | None = None, allow_agent: bool = False,
+                 brief: bool = False) -> int:
     ask_file = workdir / ".ask-local.json"
     choose_file = workdir / ".translator"
     if allow_agent:
@@ -236,10 +237,28 @@ def command_next(workdir: Path, limit: int, model: str, as_json: bool,
             "结果写成 {\"model\": ..., \"translations\": {\"uid\": \"译文\"}}。"
         ),
         "units": batch,
-        "remaining": len(pending),
+        "remaining": max(0, len(pending) - len(batch)),
+        "remaining_total": len(pending),
     }
     paths.write_progress(workdir, "translate", "翻译", done_count, units_total,
                          f"[翻译] 已翻 {done_count}/{units_total} 段，本次发 {len(batch)} 段")
+    if brief:
+        lines = []
+        for unit in batch:
+            lines.append(
+                f"== {unit['uid']} [{unit.get('kind','')}] "
+                f"prev={int(bool(unit.get('continues_prev')))} "
+                f"next={int(bool(unit.get('continues_next')))} "
+                f"len={unit.get('chars', 0)}"
+            )
+            lines.append(str(unit.get("source", "")))
+        text = "\n\n".join(lines)
+        if out is not None:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(text, encoding="utf-8")
+        else:
+            print(text)
+        return paths.EXIT_OK
     if as_json or out:
         text = json.dumps(payload, ensure_ascii=False, indent=1)
         if out is not None:
@@ -751,6 +770,8 @@ def main(argv: list[str]) -> int:
     next_parser.add_argument("--limit", type=int, default=10)
     next_parser.add_argument("--model", default="", help="翻译所用模型名（进缓存键）")
     next_parser.add_argument("--json", action="store_true")
+    next_parser.add_argument("--brief", action="store_true",
+                             help="紧凑文本输出：uid/kind/flags/source，不重复 glossary/instructions")
     next_parser.add_argument("--out", help="把 JSON 写进文件（Windows 终端编码不可靠时用）")
     next_parser.add_argument("--agent", action="store_true",
                              help="用户选择用当前 AI 模型翻译；记录选择并继续")
@@ -773,7 +794,8 @@ def main(argv: list[str]) -> int:
     if args.command == "next":
         return command_next(workdir, args.limit, args.model, args.json,
                             Path(args.out).expanduser() if args.out else None,
-                            allow_agent=getattr(args, "agent", False))
+                            allow_agent=getattr(args, "agent", False),
+                            brief=getattr(args, "brief", False))
     if args.command == "apply":
         return command_apply(workdir, Path(paths.clean_path(args.file)).expanduser(),
                              json_out=getattr(args, "json", False),

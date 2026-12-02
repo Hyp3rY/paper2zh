@@ -437,7 +437,9 @@ def main(argv: list[str]) -> int:
         issues.append(
             f"正文有未完结段落（{len(sentence_hits)} 处）：" + "；".join(sentence_hits)
         )
-    gates["sentence"] = {"ok": sentence_ok, "count": len(sentence_hits)}
+    sentence_uids = [hit.split("（", 1)[0] for hit in sentence_hits]
+    gates["sentence"] = {"ok": sentence_ok, "count": len(sentence_hits),
+                         "uids": sentence_uids}
 
     # ---- 语言
     glossary = read_glossary(workdir)
@@ -455,6 +457,7 @@ def main(argv: list[str]) -> int:
         "ok": not issues,
         "gates": gates,
         "issues": issues,
+        "issue_uids": sentence_uids,
         "notes": notes,
     }
     (workdir / "qa.json").write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")

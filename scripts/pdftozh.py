@@ -428,6 +428,7 @@ def main(argv: list[str]) -> int:
     next_parser.add_argument("--limit", type=int, default=10)
     next_parser.add_argument("--model", default="")
     next_parser.add_argument("--json", action="store_true")
+    next_parser.add_argument("--brief", action="store_true", help="紧凑文本输出，省略 glossary/instructions")
     next_parser.add_argument("--out", help="把 JSON 写进文件（Windows 终端编码不可靠时用）")
     next_parser.add_argument("--agent", action="store_true",
                              help="用户选择用当前 AI 模型翻译（跳过本地模型询问）")
@@ -490,6 +491,7 @@ def main(argv: list[str]) -> int:
         import translate
         extra = (["--json"] if args.json else []) + (["--out", args.out] if args.out else [])
         extra += (["--agent"] if getattr(args, "agent", False) else [])
+        extra += (["--brief"] if getattr(args, "brief", False) else [])
         return translate.main(["translate", "next", "--workdir", args.workdir,
                                "--limit", str(args.limit), "--model", args.model] + extra)
     if args.command == "apply":
