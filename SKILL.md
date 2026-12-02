@@ -288,7 +288,10 @@ paper2zh.cmd local --workdir "<产物目录>" --model "qwen/qwen3.5-9b" --limit 
   如果用户显式传了非默认 `--temperature`，仍尊重用户值。
 
 参考官方任务示例：
-<https://github.com/Tencent-Hunyuan/Hy-MT3#hy-mt3-translation-task-instruction-examples-chinese-english-comparison>
+
+- 本地离线副本：`references/hy-mt3-task-examples.md`
+  （包含默认翻译、术语、风格、个性化、分隔符、结构化数据模板）
+- 原始出处：<https://github.com/Tencent-Hunyuan/Hy-MT3#hy-mt3-translation-task-instruction-examples-chinese-english-comparison>
 
 ### 4.5 出稿 + 质检
 
