@@ -147,7 +147,7 @@ paper2zh.cmd terms --workdir "<产物目录>" --top 80 --out "<产物目录>\ter
 
 输出 `en,count,pages,kind`（出现次数、出现段数、phrase/word）；短语优先，词形已归并，泛词已过滤。
 短语允许 `of / in / for / on / with / by` 等介词出现在内部，但首尾必须是实词，
-支持 2–4 词，因此 `angle of attack`、`flow in porous media`、`model for drag` 都能保留。注意「不许自己写 PDF 解析脚本」
+支持 2–4 词，因此「实词 + 介词 + 实词」的组合可以保留，而不是只给 `of` 开后门。注意「不许自己写 PDF 解析脚本」
 禁的是**解析 PDF**；读已经解析好的 `chunks.json` 不违规，而 `terms` 命令已经替你做完了。
 
 `chunks.json` 是**两层嵌套**，别取错层（取错会拿到空值）：

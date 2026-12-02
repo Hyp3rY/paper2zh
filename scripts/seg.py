@@ -196,8 +196,7 @@ PHRASE_STOP = STOPWORDS | {
 PHRASE_STOP = PHRASE_STOP - {"of"}
 
 # 允许出现在短语内部的介词/连接词；首尾仍然必须是实词。
-# 这样 angle of attack、flow in porous media、model for drag 都能抽到，
-# 同时不会产出 angle of / of attack / in the 这类碎片。
+# 这样「实词 + 介词 + 实词」都能抽到，同时不会产出只剩半截的介词碎片。
 PHRASE_CONNECTORS = {
     "of", "in", "on", "at", "by", "for", "with", "from", "to", "as",
     "via", "under", "over", "between", "within", "into", "through",
@@ -279,7 +278,7 @@ def extract_terms(workdir: Path, top: int = 80) -> list[dict]:
         if len(entry["pages"]) >= 2 and entry["count"] >= 2
     ]
     # 排序目标：高频词仍靠前，但 3–10 段的中频词不能被大量短语挤掉。
-    # 旧规则给短语 +2，导致 panel（6 段/15 次）掉到第 97 位。
+    # 旧规则给短语 +2，导致中频实词（6 段/15 次）被大量短语挤出前 80。
     def rank_key(item):
         entry = item[1]
         pages = len(entry["pages"])

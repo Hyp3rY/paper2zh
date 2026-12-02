@@ -667,8 +667,8 @@ def enforce_glossary(mj, glossary: dict[str, str], reference=None,
             if variant != canonical:
                 replacements[variant] = canonical
     if replacements:
-        # 先对全篇文本做一次兜底：有些句子把 "advancing side" 简写成 "advancing"，
-        # 按原文匹配抓不到，但译文里的变体词本身已经足够明确。
+        # 对全篇文本再做一次兜底：有些句子把术语简写，按原文匹配抓不到，
+        # 但译文里的用户变体词本身已经足够明确。
         for _, _, block in iter_blocks(mj):
             if getattr(block, "type", None) not in {
                 "text", "caption", "doc_title", "paragraph_title"

@@ -492,7 +492,7 @@ def _native_chat(base_url: str, model: str, system: str, user: str,
     try:
         data = send(payload)
     except RuntimeError as exc:
-        # 纯翻译模型（如 hy-mt3）不暴露 reasoning 配置，LM Studio 直接 400。
+        # 某些纯翻译模型不暴露 reasoning 配置，LM Studio 会直接返回 400。
         # 去掉该字段重试一次；Qwen 系仍按原配置走。
         text = str(exc)
         if "reasoning" not in text.lower() or "HTTP 4" not in text:

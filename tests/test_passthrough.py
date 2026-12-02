@@ -19,7 +19,7 @@ class PassthroughTest(unittest.TestCase):
             self.assertTrue(middle.is_passthrough_unit(value), value)
 
     def test_broken_fragments_do_not_pass(self):
-        for value in ("xp", "al", ",min", ",max", "propellers tilting angle",
+        for value in ("xp", "al", ",min", ",max", "a longer phrase with words",
                       "NACA 23015", "This is a sentence."):
             self.assertFalse(middle.is_passthrough_unit(value), value)
 

@@ -45,7 +45,7 @@ class LocalChatRetryTest(unittest.TestCase):
 
         with patch("urllib.request.urlopen", fake_urlopen):
             text, stats = translate._native_chat(
-                "http://127.0.0.1:1234", "hy-mt3-7b", "system", "user", 0.2)
+                "http://127.0.0.1:1234", "local-translator", "system", "user", 0.2)
         self.assertEqual(text, "译文")
         self.assertEqual(len(calls), 2)
         self.assertNotIn("reasoning", calls[1])
