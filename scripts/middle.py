@@ -244,10 +244,23 @@ def _label_html(text: str) -> str:
 
     escaped = _html.escape(text, quote=True)
     escaped = re.sub(r"_\{([^{}]+)\}", r"<sub>\1</sub>", escaped)
-    escaped = re.sub(r"_([A-Za-z0-9]+)", r"<sub>\1</sub>", escaped)
+    escaped = re.sub(r"_([^\s<]+)", r"<sub>\1</sub>", escaped)
     escaped = re.sub(r"\^\{([^{}]+)\}", r"<sup>\1</sup>", escaped)
     escaped = re.sub(r"\^([0-9]+)", r"<sup>\1</sup>", escaped)
     return escaped
+
+
+TABLE_HTML_RE = re.compile(r"<table\b.*?</table>", re.S | re.I)
+TABLE_MATH_RE = re.compile(r"\$(.+?)\$", re.S)
+
+
+def render_table_math(md: str) -> str:
+    """HTML 表格里的 $...$ 交给 Markdown 不会渲染；转成简单 HTML 上下标。"""
+    def table_repl(match):
+        def math_repl(inner):
+            return _label_html(_label_plain(inner.group(1)))
+        return TABLE_MATH_RE.sub(math_repl, match.group(0))
+    return TABLE_HTML_RE.sub(table_repl, md)
 
 
 def _grid_html(cells: list[dict], captions: dict[str, str] | None = None) -> str:
@@ -441,8 +454,8 @@ GLOSSARY_VARIANTS = {
     "vertical separation": ["垂向间距", "垂直间距", "垂向距离", "垂直距离"],
     "vertical separation distance": ["垂向间距", "垂直间距", "垂向距离", "垂直距离"],
     "vertical distance": ["垂向间距", "垂直间距", "垂向距离", "垂直距离"],
-    "tilting angle of attack": ["倾转迎角", "倾转角", "迎角"],
-    "tilting angle": ["倾转迎角", "倾转角", "迎角"],
+    "tilting angle of attack": ["倾转迎角", "倾转角"],
+    "tilting angle": ["倾转迎角", "倾转角"],
 }
 TAIL_WORDS = {"distance", "separation", "angle", "length", "coefficient"}
 
@@ -486,7 +499,8 @@ def glossary_replacements(glossary: dict[str, str]) -> dict[str, str]:
 
 def replace_terms_in_text(text: str, replacements: dict[str, str]) -> tuple[str, int]:
     changed = 0
-    for variant, canonical in replacements.items():
+    for variant in sorted(replacements, key=len, reverse=True):
+        canonical = replacements[variant]
         if variant in text:
             text = text.replace(variant, canonical)
             changed += 1
@@ -509,7 +523,7 @@ def enforce_glossary(mj, glossary: dict[str, str], reference=None) -> int:
         if not source:
             continue
         source_norm = source.replace("-", " ")
-        for term, canonical in glossary.items():
+        for term, canonical in sorted(glossary.items(), key=lambda item: len(item[0]), reverse=True):
             if not canonical:
                 continue
             if not _term_in_source(term, source_norm):
@@ -543,7 +557,7 @@ def enforce_glossary(mj, glossary: dict[str, str], reference=None) -> int:
 
     # 表格单元格不在 text span 里，单独对表格 HTML 做同样的替换
     replacements: dict[str, str] = {}
-    for term, canonical in glossary.items():
+    for term, canonical in sorted(glossary.items(), key=lambda item: len(item[0]), reverse=True):
         for variant in _term_variants(term):
             if variant != canonical:
                 replacements[variant] = canonical
@@ -564,7 +578,8 @@ def enforce_glossary(mj, glossary: dict[str, str], reference=None) -> int:
                     continue
                 text = str(span.content)
                 new_text = text
-                for variant, canonical in replacements.items():
+                for variant in sorted(replacements, key=len, reverse=True):
+                    canonical = replacements[variant]
                     if variant in new_text:
                         new_text = new_text.replace(variant, canonical)
                 if new_text != text:
@@ -579,13 +594,22 @@ def enforce_glossary(mj, glossary: dict[str, str], reference=None) -> int:
                 if not isinstance(text, str):
                     continue
                 new_text = text
-                for variant, canonical in replacements.items():
+                for variant in sorted(replacements, key=len, reverse=True):
+                    canonical = replacements[variant]
                     if variant in new_text:
                         new_text = new_text.replace(variant, canonical)
                 if new_text != text:
                     item.content = new_text
                     changed += 1
     return changed
+
+
+INSTITUTION_RE = re.compile(
+    r"\b(?:Department|Dipartimento|University|Università|Politecnico|Institute|"
+    r"Istituto|Laboratory|Laboratorio|School|Faculty|College)\b|"
+    r"\b(?:via|street|straße|road)\b|P\.?O\.?\s*Box|\b\d{5}\b",
+    re.I,
+)
 
 
 def fix_author_lines(mj, reference) -> int:
@@ -602,6 +626,8 @@ def fix_author_lines(mj, reference) -> int:
         source, _ = build_source(spans_of(ref) or [])
         source = source.strip()
         if not (10 <= len(source) <= 400) or re.search(r"[.!?]", source):
+            continue
+        if INSTITUTION_RE.search(source):
             continue
         names = re.findall(r"\b[A-Z][a-z]+\s+[A-Z][a-z]+\b", source)
         if len(names) < 2 or not re.search(r"\d", source):

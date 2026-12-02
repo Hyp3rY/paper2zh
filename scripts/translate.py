@@ -311,12 +311,16 @@ def validate_unit(unit: dict, zh: str) -> list[str]:
         elif len(expected) != len(found):
             problems.append(f"公式数量不对：原文 {len(expected)} 个、译文 {len(found)} 个")
         elif sorted(expected) == sorted(found):
-            # 内容都在、只是先后顺序不同：不要让用户以为公式被改了
-            problems.append(
-                "公式顺序与原文不一致（内容都在）："
-                f"原文顺序 {expected}；译文顺序 {found}。"
-                "请调整中文语序，让公式按原文顺序出现，不要改动公式本身"
-            )
+            # 图注里的公式常因中文语序前置/后置；caption 只看集合，
+            # 正文仍要求顺序，避免模型真的把公式搬走。
+            if unit.get("kind") == "caption":
+                pass
+            else:
+                problems.append(
+                    "公式顺序与原文不一致（内容都在）："
+                    f"原文顺序 {expected}；译文顺序 {found}。"
+                    "请调整中文语序，让公式按原文顺序出现，不要改动公式本身"
+                )
         else:
             for index, (left, right) in enumerate(zip(expected, found)):
                 if left == right:

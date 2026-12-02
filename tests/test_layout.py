@@ -34,6 +34,12 @@ class MarkdownFigureWidthTest(unittest.TestCase):
         self.assertIn("width:100%", html)
         self.assertIn("max-height:min(42vh,420px)", html)
 
+    def test_html_table_inline_math_renders(self):
+        html = middle.render_table_math("<table><tr><td>$C_P$ / $V_\\infty$</td></tr></table>")
+        self.assertIn("C<sub>P</sub>", html)
+        self.assertIn("V<sub>∞</sub>", html)
+        self.assertNotIn("$C_P$", html)
+
     def test_label_keeps_subscripts(self):
         html = middle._label_html("(a) d_y = 0, α_P = 15°")
         self.assertIn("d<sub>y</sub>", html)

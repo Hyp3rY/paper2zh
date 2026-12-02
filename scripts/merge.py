@@ -524,6 +524,7 @@ def main(argv: list[str]) -> int:
     bilingual_md = middle.render_markdown(bilingual_mj, image_renderer=bi_renderer)
     bilingual_md, _ = middle.replace_terms_in_text(bilingual_md, md_replacements)
     bilingual_md = github_safe_math(bilingual_md)
+    bilingual_md = middle.render_table_math(bilingual_md)
 
     (workdir / "zh.md").write_text(zh_md, encoding="utf-8")
 

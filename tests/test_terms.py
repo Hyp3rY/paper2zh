@@ -33,6 +33,10 @@ class GlossaryTailTest(unittest.TestCase):
         self.assertIn("垂向间距", variants)
         self.assertIn("垂直间距", variants)
 
+    def test_tilting_angle_does_not_steal_angle_of_attack(self):
+        self.assertNotIn("迎角", middle._term_variants("tilting angle"))
+        self.assertNotIn("迎角", middle._term_variants("tilting angle of attack"))
+
 
 class TermsPhraseTest(unittest.TestCase):
     def test_angle_of_attack_keeps_of(self):

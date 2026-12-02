@@ -194,7 +194,7 @@ SENTENCE_EXCEPTION_RE = re.compile(
 )
 
 
-def sentence_offenders(zh_mj, limit: int = 8) -> list[str]:
+def sentence_offenders(zh_mj, limit: int | None = None) -> list[str]:
     """找正文里明显没说完的段落。
 
     保守规则：只查 paragraph；有中文、长度 >= 30、结尾没有句末标点，
@@ -207,6 +207,9 @@ def sentence_offenders(zh_mj, limit: int = 8) -> list[str]:
         next_type[f"p{page_idx}b{block_index}"] = getattr(block_order[index + 1][2], "type", "")
     for unit in middle.iter_units(zh_mj):
         if unit.kind != "paragraph":
+            continue
+        if getattr(unit, "continues_next", False) or getattr(unit, "continues_prev", False):
+            # 跨页断句会在 merge 阶段接回，不能拿接回前的中间文件判它
             continue
         plain = strip_math(unit.source).strip()
         if len(plain) < 30 or not CJK_RE.search(plain):
@@ -223,7 +226,7 @@ def sentence_offenders(zh_mj, limit: int = 8) -> list[str]:
             continue
         tail = plain[-28:].replace("\n", " ")
         found.append(f"{unit.uid}（…{tail}）")
-        if len(found) >= limit:
+        if limit is not None and len(found) >= limit:
             break
     return found
 
@@ -428,7 +431,9 @@ def main(argv: list[str]) -> int:
     sentence_hits = sentence_offenders(zh_mj) if zh_mj is not None else []
     sentence_ok = not sentence_hits
     if not sentence_ok:
-        issues.append("正文有未完结段落：" + "；".join(sentence_hits))
+        issues.append(
+            f"正文有未完结段落（{len(sentence_hits)} 处）：" + "；".join(sentence_hits)
+        )
     gates["sentence"] = {"ok": sentence_ok, "count": len(sentence_hits)}
 
     # ---- 语言

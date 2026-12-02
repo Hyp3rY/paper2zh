@@ -36,6 +36,13 @@ class AuthorLineValidationTest(unittest.TestCase):
                 "source": "A. Example ∗, B. Sample, C. Demo"}
         self.assertEqual(translate.validate_unit(item, item["source"]), [])
 
+    def test_caption_formula_order_may_change(self):
+        item = {"uid": "p9b10#c1", "kind": "caption", "formulas": [r"D_{y}", r"\alpha_P"],
+                "source": "图 1 在 $D_{y}$ 与 $\\alpha_P$ 条件下"}
+        problems = translate.validate_unit(
+            item, "图 1 在 $\\alpha_P$ 与 $D_{y}$ 条件下")
+        self.assertEqual(problems, [])
+
     def test_plain_english_still_fails(self):
         item = {"uid": "p1b1", "kind": "paragraph", "formulas": [],
                 "source": "This is a normal English sentence."}
