@@ -194,6 +194,33 @@ PHRASE_STOP = STOPWORDS | {
     "between", "within", "under", "over", "about", "into", "through",
 }
 PHRASE_STOP = PHRASE_STOP - {"of"}
+
+# 允许出现在短语内部的介词/连接词；首尾仍然必须是实词。
+# 这样 angle of attack、flow in porous media、model for drag 都能抽到，
+# 同时不会产出 angle of / of attack / in the 这类碎片。
+PHRASE_CONNECTORS = {
+    "of", "in", "on", "at", "by", "for", "with", "from", "to", "as",
+    "via", "under", "over", "between", "within", "into", "through",
+    "during", "after", "before", "without", "across", "along", "around",
+    "among", "against", "upon", "per", "versus", "vs",
+}
+
+
+def _valid_phrase(tokens: list[str]) -> bool:
+    if len(tokens) < 2 or len(set(tokens)) < 2:
+        return False
+    if tokens[0] in PHRASE_CONNECTORS or tokens[-1] in PHRASE_CONNECTORS:
+        return False
+    content = 0
+    for token in tokens:
+        if token in PHRASE_CONNECTORS:
+            continue
+        if token in PHRASE_STOP:
+            return False
+        content += 1
+    return content >= 2
+
+
 GENERIC_WORDS = {
     "complete", "corresponding", "upper", "lower", "main", "four", "range",
     "particular", "considering", "indeed", "show", "found", "higher", "performed",
@@ -234,13 +261,11 @@ def extract_terms(workdir: Path, top: int = 80) -> list[dict]:
             if word in STOPWORDS or word in GENERIC_WORDS:
                 continue
             add(_singular(word), "word", tokens.count(word), page)
-        for size in (2, 3):
+        for size in (2, 3, 4):
             seen: set[str] = set()
             for index in range(len(tokens) - size + 1):
                 seq = tokens[index:index + size]
-                if any(token in PHRASE_STOP for token in seq):
-                    continue
-                if len(set(seq)) < 2:
+                if not _valid_phrase(seq):
                     continue
                 seq = [_singular(token) for token in seq]
                 phrase = " ".join(seq)

@@ -55,6 +55,21 @@ class TermsPhraseTest(unittest.TestCase):
             self.assertIn("angle of attack", terms)
             self.assertNotIn("angle attack", terms)
 
+    def test_other_prepositions_stay_inside_phrases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workdir = Path(tmp)
+            units = [
+                {"page": 0, "source": "The model for drag is used with the flow in porous media."},
+                {"page": 1, "source": "The model for drag and the flow in porous media are used."},
+            ]
+            (workdir / seg.CHUNKS_FILE).write_text(
+                json.dumps({"chunks": [{"units": units}]}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            terms = [item["en"] for item in seg.extract_terms(workdir, top=80)]
+            self.assertIn("flow in porous media", terms)
+            self.assertIn("model for drag", terms)
+
     def test_phrase_keeps_of(self):
         with tempfile.TemporaryDirectory() as tmp:
             workdir = Path(tmp)
