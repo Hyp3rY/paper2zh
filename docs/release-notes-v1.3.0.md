@@ -62,7 +62,7 @@ uid / kind / continues_prev / continues_next / source
 - `test_stitch`：3 项通过；
 - `test_output_names`：3 项通过；
 - `test_passthrough`：2 项通过；
-- 样例论文与双栏论文均六项质检通过。
+- 样例论文、合成复杂排版样例与双栏论文均六项质检通过。
 
 ## 五、升级
 
@@ -79,7 +79,6 @@ uid / kind / continues_prev / continues_next / source
 | 文件 | 大小 | SHA256 |
 |---|---|---|
 | `paper2zh-v1.3.0-win-x64-lite.zip` | 12.6 MB | `47A0F3D78A7DF1C0550F30687996768CD1217F49C0A0AA612F6CC9EA91348B21` |
-| `paper2zh-v1.3.0-win-x64-full.zip` | 1.94 GB | `077F2EAC21B6F31E52AAEB7F9DEFC9B0C402DCADE2973435087CD4E205E37C74` |
 
 ## 七、已知限制
 

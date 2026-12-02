@@ -98,6 +98,24 @@ def main(argv: list[str]) -> int:
                    "文件可能损坏或不是 MinerU 4.2 的产物，请重新解析。")
 
     units = list(middle.iter_units(mj))
+    # 有些 PDF 的参考文献不是 ref_text，而是普通 text。按标题兜底：
+    # 进入 References/参考文献 后跳过条目，直到下一个非参考文献标题。
+    filtered: list[middle.Unit] = []
+    in_references = False
+    for unit in units:
+        heading = unit.kind == "heading"
+        title = unit.source.strip().lower().rstrip(":：")
+        if heading and title in {"references", "bibliography", "参考文献"}:
+            in_references = True
+            filtered.append(unit)
+            continue
+        if in_references:
+            if heading:
+                in_references = False
+                filtered.append(unit)
+            continue
+        filtered.append(unit)
+    units = filtered
     for unit in units:
         unit.passthrough = middle.is_passthrough_unit(unit.source, unit.kind)
     chunks = build_chunks(units)

@@ -737,6 +737,37 @@ def fix_author_lines(mj, reference) -> int:
     return fixed
 
 
+REFERENCE_TITLES = {"references", "bibliography", "参考文献"}
+
+
+def restore_reference_blocks(target, reference) -> int:
+    """把标题之后的参考文献块恢复成原文，避免旧译文或误判 text 被翻译。"""
+    ref_blocks = {
+        (page.page_idx, index): block
+        for page in reference.pages
+        for index, block in enumerate(page.blocks or [])
+    }
+    restored = 0
+    in_refs = False
+    for page_idx, index, block in iter_blocks(target):
+        src = ref_blocks.get((page_idx, index))
+        if src is None:
+            continue
+        src_text, _ = build_source(spans_of(src) or [])
+        target_text, _ = build_source(spans_of(block) or [])
+        title = (src_text or target_text).strip().lower().rstrip(":：")
+        if getattr(src, "type", None) in {"doc_title", "paragraph_title"} and title in REFERENCE_TITLES:
+            in_refs = True
+            continue
+        if in_refs:
+            if getattr(src, "type", None) in {"doc_title", "paragraph_title"}:
+                in_refs = False
+                continue
+            block.content = src.content
+            restored += 1
+    return restored
+
+
 def tidy_punctuation(mj) -> int:
     """中文之间多余的空格连字符：`旋翼 - 机体` → `旋翼-机体`。"""
     changed = 0

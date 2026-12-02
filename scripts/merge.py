@@ -506,6 +506,9 @@ def main(argv: list[str]) -> int:
     moved = middle.relocate_main_captions(zh_mj)
     if moved:
         paths.say(f"[合并] 图注归位：{moved} 处")
+    restored_refs = middle.restore_reference_blocks(zh_mj, reference_for_cleanup)
+    if restored_refs:
+        paths.say(f"[合并] 参考文献保留原文：{restored_refs} 处")
     # 单独留一份带译文的标签模型：prepare_image_layout 会把目标模型的图注清掉，
     # 双语版如果复用它，就会没有子图标签。
     label_mj = middle.load_middle(middle_path)
@@ -526,6 +529,7 @@ def main(argv: list[str]) -> int:
     if stitch_enabled:
         stitch_continuations(bilingual_mj, translations, bilingual=True, sources=source_texts)
     middle.relocate_main_captions(bilingual_mj)
+    middle.restore_reference_blocks(bilingual_mj, reference_for_cleanup)
     bi_renderer, _ = middle.prepare_image_layout(
         bilingual_mj, reference=middle.load_middle(middle_path),
         label_reference=bilingual_mj, bilingual_labels=True, enabled=grid_enabled)
