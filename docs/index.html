@@ -288,7 +288,7 @@
         翻译优先选<b>响应快的通用模型</b>，不必上最强的推理模型：
         快模型约 1–3 秒/段，慢模型可能 5–15 秒/段。<br>
         <span class="nowrap">也可以用</span><b>本机 LM Studio</b>：先加载一个模型，工具检测到后会主动问你要不要用；
-        没有本地模型就继续用当前 AI。<a href="#compare">看在线/本地对比</a>
+        没有本地模型就继续用当前 AI。<a href="#compare">看在线版对比</a>
       </p>
     </div>
   </div>
@@ -297,14 +297,13 @@
 <section id="demo">
   <div class="wrap">
     <div class="eyebrow"><span class="dot"></span>效果展示 · 4 页合成论文</div>
-    <h2>原文 / 在线 / 本地，排在一起看</h2>
+    <h2>原 PDF / 在线版，排在一起看</h2>
     <p class="sub">
-      双栏、页眉页脚、6 个公式、4 张图、2 张表的虚构论文；在线版和本地 9B 版
-      都通过了公式、图片、表格、引用、句子完整、语言六项质检。
+      双栏、页眉页脚、6 个公式、4 张图、2 张表的虚构论文；译文通过了公式、图片、表格、引用、句子完整、语言六项质检。
     </p>
     <figure class="demo-shot">
-      <img src="assets/demo-comparison.webp" alt="原 PDF、在线模型、本地 9B 三列对比">
-      <figcaption>左：原 PDF；中：在线模型；右：本地 9B。两版都保留了双栏阅读顺序和图表位置。</figcaption>
+      <img src="assets/demo-comparison.webp" alt="原 PDF 与在线版中英对照双列对比">
+      <figcaption>左：原 PDF；右：在线版中英对照。双栏阅读顺序和图表位置保持不变。</figcaption>
     </figure>
     <figure class="demo-shot">
       <img src="assets/demo-detail.webp" alt="插图和公式细节对比">
@@ -314,6 +313,22 @@
       <a class="btn" href="https://github.com/Hyp3rY/paper2zh/blob/main/samples/demo-paper/demo-paper.pdf">打开示例 PDF</a>
       <a class="btn" href="https://github.com/Hyp3rY/paper2zh/blob/main/samples/demo-paper/%E7%BF%BB%E8%AF%91%E7%BB%93%E6%9E%9C/demo-paper/%E4%B8%AD%E8%8B%B1%E5%AF%B9%E7%85%A7.md">查看中英对照</a>
       <a class="btn" href="https://github.com/Hyp3rY/paper2zh/blob/main/samples/demo-paper/README.md">样本说明与复现步骤</a>
+    </div>
+
+    <div class="eyebrow" style="margin-top:36px"><span class="dot"></span>复杂排版压力测试 · 3 页合成论文</div>
+    <h2>多子图 / 行级标签 / 符号表，和原 PDF 对比</h2>
+    <p class="sub">
+      九面板 3×3、六图三行共用标签、符号表和数据表；49 段全部收齐，六项质检通过。
+      中英对照里的子图标题保留为中英双语，参考文献保持英文。
+    </p>
+    <figure class="demo-shot">
+      <img src="assets/complex-comparison.webp" alt="复杂排版原 PDF 与译文 Markdown 对比">
+      <figcaption>左：原 PDF 第 1–2 页；右：对应中文 Markdown。九面板、行级子图、符号表和数据表都在原位。</figcaption>
+    </figure>
+    <div class="actions" style="margin-top:18px">
+      <a class="btn" href="https://github.com/Hyp3rY/paper2zh/blob/main/samples/complex-demo/complex-demo.pdf">打开复杂示例 PDF</a>
+      <a class="btn" href="https://github.com/Hyp3rY/paper2zh/blob/main/samples/complex-demo/%E7%BF%BB%E8%AF%91%E7%BB%93%E6%9E%9C/complex-demo/%E4%B8%AD%E8%8B%B1%E5%AF%B9%E7%85%A7.md">查看中英对照</a>
+      <a class="btn" href="https://github.com/Hyp3rY/paper2zh/blob/main/samples/complex-demo/README.md">样本说明</a>
     </div>
   </div>
 </section>
