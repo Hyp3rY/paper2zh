@@ -82,6 +82,25 @@ def image_paths(md: str) -> set[str]:
     }
 
 
+def colorbar_image_paths(source_mj) -> set[str]:
+    """与 grid 相同的色标过滤：极扁小图不进输出，也不该计入 image 闸门。"""
+    paths: set[str] = set()
+    for page in source_mj.pages:
+        for block in page.blocks or []:
+            if getattr(block, "type", None) not in {"image", "chart"}:
+                continue
+            bbox = getattr(block, "bbox", None)
+            if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
+                continue
+            width = max(float(bbox[2]) - float(bbox[0]), 0.0)
+            height = max(float(bbox[3]) - float(bbox[1]), 0.0)
+            if height < 0.09 and height > 0 and width / height > 2.5:
+                source = middle._image_source(block)
+                if source:
+                    paths.add(str(source))
+    return paths
+
+
 def formula_stats(md: str) -> dict[str, int]:
     blocks = DOLLAR_BLOCK_RE.findall(md)
     inline = len(re.findall(r"(?<!\$)\$(?!\$)", md))
@@ -655,7 +674,7 @@ def main(argv: list[str]) -> int:
     gates["formula"] = detail
 
     # ---- 图片
-    src_images = image_paths(source_md)
+    src_images = image_paths(source_md) - colorbar_image_paths(source_mj)
     zh_images = image_paths(zh_md)
     image_ok = src_images == zh_images
     if not image_ok:

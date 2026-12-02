@@ -297,6 +297,8 @@ def _label_caption_text(text: str, bilingual: bool = False) -> str:
         first_letter, first_suffix = _label_suffix(first)
         last_letter, last_suffix = _label_suffix(last)
         if first_letter and first_letter == last_letter:
+            if first_suffix == last_suffix:
+                return f"({first_letter}) {first_suffix}"
             return f"({first_letter}) {last_suffix} / {first_suffix}"
         return last if last_letter else text
     # rebuild_spans 可能把两段压成同一行：`(a) English (a) 中文`
@@ -517,6 +519,11 @@ def detect_figure_grids(reference, label_reference=None, bilingual_labels=False)
                     if bbox is None or not src:
                         cells = []
                         break
+                    width = max(bbox[2] - bbox[0], 0.0)
+                    height = max(bbox[3] - bbox[1], 0.0)
+                    # 色标/比例尺常是独立小条带；别把 PIV/DUST 的色标当成子图。
+                    if height < 0.09 and height > 0 and width / height > 2.5:
+                        continue
                     label_block = label_blocks.get((page.page_idx, block_index), block)
                     label = ""
                     for text in _caption_texts(label_block):
@@ -527,9 +534,13 @@ def detect_figure_grids(reference, label_reference=None, bilingual_labels=False)
                     fallback = ""
                     for text in _caption_texts(label_block):
                         text = _label_caption_text(text, bilingual_labels)
-                        if "Fig" not in text and "图" not in text:
-                            fallback = _label_plain(text)
-                            break
+                        if "Fig" in text or "图" in text:
+                            continue
+                        # 纯 PIV/DUST 这类短标签不是子图说明，别拼到编号后面
+                        if len(text.split()) < 2 and not re.search(r"[\u4e00-\u9fff]", text):
+                            continue
+                        fallback = _label_plain(text)
+                        break
                     cells.append({
                         "src": src,
                         "label": label,
