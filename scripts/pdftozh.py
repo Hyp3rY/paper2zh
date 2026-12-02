@@ -262,6 +262,9 @@ def prepare(args) -> int:
     repaired = middle.repair_table_prose_file(source_dir / "middle_json.json")
     if repaired:
         paths.say(f"[解析] 修复表格吞正文：{repaired} 处（已拆成普通标题/正文块）")
+    captions_joined = middle.repair_split_captions_file(source_dir / "middle_json.json")
+    if captions_joined:
+        paths.say(f"[解析] 合并跨行子图注：{captions_joined} 处")
 
     progress.finish_stage(f"[解析] 完成：{pdf.name}")
     progress.set_stage("分块")

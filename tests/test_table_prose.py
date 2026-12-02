@@ -53,6 +53,29 @@ class TableProseTest(unittest.TestCase):
                              ["table", "paragraph_title", "text"])
             self.assertNotIn("1. Introduction", blocks[0]["content"][0]["content"])
 
+    def test_split_caption_is_joined(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        import middle
+        raw = {"pages": [{"page_idx": 0, "blocks": [{
+            "type": "image", "index": 0, "bbox": [0, 0, 1, 1],
+            "content": [
+                {"type": "image_caption", "content": [
+                    {"type": "text", "content": "(b) horizontal axis - Counter-"}]},
+                {"type": "image_caption", "content": [
+                    {"type": "text", "content": "rotating"}]},
+            ],
+        }]}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "middle.json"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            self.assertEqual(middle.repair_split_captions_file(path), 1)
+            data = json.loads(path.read_text(encoding="utf-8"))
+            content = data["pages"][0]["blocks"][0]["content"]
+            self.assertEqual(len(content), 1)
+            self.assertIn("Counter-rotating", middle._raw_caption_text(content[0]))
+
     def test_normal_notation_table_is_not_flagged(self):
         html = (
             "<table><tr><td>C<sub>P</sub></td><td>power coefficient</td></tr>"

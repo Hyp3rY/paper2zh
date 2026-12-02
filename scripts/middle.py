@@ -271,13 +271,43 @@ GREEK = {
 def _label_plain(text: str) -> str:
     """把子图注里的简单 LaTeX 转成可读 Unicode；只用于网格标签。"""
     text = text.replace("$", "").strip()
+    text = re.sub(r"\\(?:mathrm|text|mathbf|mathit)\{([^{}]*)\}", r"\1", text)
     text = re.sub(r"\\[a-zA-Z]+", lambda m: GREEK.get(m.group(0)[1:], m.group(0)[1:]), text)
     text = text.replace("{", "").replace("}", "")
     text = text.replace("^°", "°")
+    text = re.sub(r"-\s+(?=[A-Za-z])", "-", text)
     text = re.sub(r"(?<![A-Za-z])dy(?![A-Za-z])", "d_y", text)
     text = re.sub(r"(?<![A-Za-z])α[pP](?![A-Za-z])", "α_P", text)
     text = re.sub(r"([ΔΓΘΛΣΦΨΩαβγδθλμνρσφχψω])\s+(?=[A-Za-zΔΓΘΛΣΦΨΩαβγδθλμνρσφχψω])", r"\1", text)
     return re.sub(r"\s+", " ", text).strip()
+
+
+def _caption_groups(block) -> list[str]:
+    """把同一子图被拆成多行的 caption 合回去；跳过 PIV/DUST 这类短噪声。"""
+    groups: list[str] = []
+    current = ""
+    for raw in _caption_texts(block):
+        text = " ".join(str(raw).split())
+        if not text:
+            continue
+        if re.fullmatch(r"[A-Z][A-Z0-9-]{1,7}", text):
+            continue
+        if re.match(r"^[（(][a-zA-Z]\s*[)）]", text):
+            if current:
+                groups.append(current)
+            current = text
+        elif re.match(r"^(?:Fig\.|Figure|图)", text, re.I):
+            if current:
+                groups.append(current)
+                current = ""
+            groups.append(text)
+        elif current:
+            current = current + text if current.endswith("-") else current + " " + text
+        else:
+            current = text
+    if current:
+        groups.append(current)
+    return groups
 
 
 def _label_suffix(text: str) -> tuple[str, str]:
@@ -526,17 +556,16 @@ def detect_figure_grids(reference, label_reference=None, bilingual_labels=False)
                         continue
                     label_block = label_blocks.get((page.page_idx, block_index), block)
                     label = ""
-                    for text in _caption_texts(label_block):
+                    for text in _caption_groups(label_block):
                         text = _label_caption_text(text, bilingual_labels)
                         if re.match(r"^[（(]\s*[a-zA-Z]\s*[)）]", text.strip()):
                             label = _label_plain(text)
                             break
                     fallback = ""
-                    for text in _caption_texts(label_block):
+                    for text in _caption_groups(label_block):
                         text = _label_caption_text(text, bilingual_labels)
-                        if "Fig" in text or "图" in text:
+                        if re.match(r"^(?:Fig\.|Figure|图)", text, re.I):
                             continue
-                        # 纯 PIV/DUST 这类短标签不是子图说明，别拼到编号后面
                         if len(text.split()) < 2 and not re.search(r"[\u4e00-\u9fff]", text):
                             continue
                         fallback = _label_plain(text)
@@ -554,7 +583,7 @@ def detect_figure_grids(reference, label_reference=None, bilingual_labels=False)
                 captions: dict[str, str] = {}
                 for block_index, block in segment:
                     label_block = label_blocks.get((page.page_idx, block_index), block)
-                    for text in _caption_texts(label_block):
+                    for text in _caption_groups(label_block):
                         text = _label_caption_text(text, bilingual_labels)
                         letter, suffix = _label_suffix(text)
                         if letter and suffix:
@@ -848,6 +877,69 @@ def _table_prose_targets(markup: str) -> tuple[str, str, str]:
 
     cleaned = re.sub(r"<td\b([^>]*)>(.*?)</td>", strip_cell, markup, flags=re.S | re.I)
     return heading, prose, cleaned
+
+
+def _raw_caption_text(item: dict) -> str:
+    parts = []
+    for span in item.get("content", []) or []:
+        if isinstance(span, dict) and span.get("content"):
+            parts.append(str(span["content"]))
+    return " ".join(" ".join(parts).split())
+
+
+def repair_split_captions_file(path) -> int:
+    """把被 PDF 行尾拆开的子图 caption 合成一个翻译单元。"""
+    import json
+    from pathlib import Path
+
+    file = Path(path)
+    try:
+        raw = json.loads(file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return 0
+    repaired = 0
+    for page in raw.get("pages", []):
+        for block in page.get("blocks", []):
+            if block.get("type") not in {"image", "chart"}:
+                continue
+            items = list(block.get("content", []) or [])
+            index = 0
+            while index < len(items) - 1:
+                current = items[index]
+                nxt = items[index + 1]
+                if current.get("type") not in {"image_caption", "chart_caption"}:
+                    index += 1
+                    continue
+                if nxt.get("type") not in {"image_caption", "chart_caption"}:
+                    index += 1
+                    continue
+                text = _raw_caption_text(current)
+                nxt_text = _raw_caption_text(nxt)
+                if not re.match(r"^[（(]\s*[a-zA-Z]\s*[)）]", text):
+                    index += 1
+                    continue
+                if re.match(r"^[（(]\s*[a-zA-Z]\s*[)）]", nxt_text) or re.match(r"^(?:Fig\.|Figure|图)", nxt_text, re.I):
+                    index += 1
+                    continue
+                if re.fullmatch(r"[A-Z][A-Z0-9-]{1,7}", nxt_text):
+                    index += 1
+                    continue
+                spans = list(current.get("content", []) or [])
+                if text.rstrip().endswith("-"):
+                    if spans and isinstance(spans[-1], dict):
+                        spans[-1]["content"] = str(spans[-1].get("content", "")) + nxt_text
+                    else:
+                        spans.append({"type": "text", "content": nxt_text})
+                else:
+                    spans.append({"type": "text", "content": " "})
+                    spans.extend(nxt.get("content", []) or [])
+                current["content"] = spans
+                items.pop(index + 1)
+                repaired += 1
+            block["content"] = items
+    if repaired:
+        file.write_text(json.dumps(raw, ensure_ascii=False, indent=1), encoding="utf-8")
+    return repaired
 
 
 def repair_table_prose_file(path) -> int:
