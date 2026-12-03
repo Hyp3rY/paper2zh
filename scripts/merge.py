@@ -557,6 +557,9 @@ def main(argv: list[str]) -> int:
     zh_md = middle.render_table_math(zh_md)
     md_replacements = middle.glossary_replacements(glossary, glossary_variants)
     zh_md, md_fixed = middle.replace_terms_in_text(zh_md, md_replacements)
+    meta = middle.paper_metadata_lines(reference_for_cleanup, bilingual=False)
+    if meta:
+        zh_md = "\n".join(meta) + "\n\n" + zh_md
 
     bilingual_mj = middle.load_middle(middle_path)
     middle.apply_translations(bilingual_mj, translations, bilingual=True)
@@ -585,6 +588,9 @@ def main(argv: list[str]) -> int:
     bilingual_md = github_safe_math(bilingual_md)
     bilingual_md = middle.render_table_math(bilingual_md)
     bilingual_md = strip_stray_figure_labels(bilingual_md)
+    meta = middle.paper_metadata_lines(reference_for_cleanup, bilingual=True)
+    if meta:
+        bilingual_md = "\n".join(meta) + "\n\n" + bilingual_md
 
     (workdir / "merge_notes.json").write_text(
         json.dumps(layout_notes, ensure_ascii=False), encoding="utf-8")

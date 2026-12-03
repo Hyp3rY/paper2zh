@@ -1308,6 +1308,33 @@ def prepare_image_layout(mj, *, reference=None, label_reference=None,
     return grid_renderer, stats
 
 
+def paper_metadata_lines(mj, *, bilingual: bool = False) -> list[str]:
+    """从 MinerU metadata 取期刊/DOI，补回被页眉去重清掉的刊物信息。"""
+    metadata = getattr(mj, "metadata", None)
+    document = getattr(metadata, "document", None)
+    if document is None:
+        return []
+    subject = str(getattr(document, "subject", "") or "").strip()
+    description = str(getattr(document, "description", "") or "").strip()
+    text = subject or description
+    if not text:
+        return []
+    text = re.sub(r"\s+", " ", text).strip()
+    doi = ""
+    match = re.search(r"doi:\s*(\S+)", text, re.I)
+    if match:
+        doi = match.group(1).rstrip(".;")
+        text = text[:match.start()].rstrip(" .;")
+    journal = text
+    if not journal:
+        return []
+    label = "期刊 / Journal" if bilingual else "期刊"
+    lines = [f"**{label}：** {journal}"]
+    if doi:
+        lines.append(f"**DOI：** {doi}")
+    return lines
+
+
 def render_markdown(mj, *, image_renderer=None) -> str:
     """用 MinerU 官方渲染器出 markdown（禁止自己拼字符串）。"""
     from mineru.render import MarkdownRenderOptions, RenderFormat, render

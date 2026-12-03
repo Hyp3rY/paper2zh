@@ -50,6 +50,21 @@ class MixedCaptionSchemaTest(unittest.TestCase):
         self.assertIn("Cambria Math", plain)
         self.assertIn(">x</span>", plain)
 
+    def test_paper_metadata_adds_journal_and_doi(self):
+        raw = {
+            "metadata": {
+                "file_suffix": "pdf",
+                "producer": {"name": "mineru", "version": "4.2.2"},
+                "document": {"subject": "Journal Name, 1 (2024) 1. doi:10.1/x"},
+            },
+            "is_full_document": True,
+            "pages": [],
+        }
+        mj = middle.load_middle(raw)
+        lines = middle.paper_metadata_lines(mj, bilingual=True)
+        self.assertIn("Journal Name, 1 (2024) 1", lines[0])
+        self.assertIn("10.1/x", lines[1])
+
     def test_grouped_table_header_gets_colspan(self):
         markup = (
             "<table><tr><td></td><td>A</td><td>param</td><td>= 1</td>"
