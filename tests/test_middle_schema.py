@@ -31,6 +31,12 @@ class MixedCaptionSchemaTest(unittest.TestCase):
         block = mj.pages[0].blocks[0]
         self.assertEqual(block.content[1].type, "chart_caption")
 
+    def test_table_math_renders_accent(self):
+        html = r"<table><tr><td>$\\dot{\\phi}$</td></tr></table>"
+        out = middle.render_table_math(html)
+        self.assertNotIn("$", out)
+        self.assertIn("\u03c6\u0307", out)
+
     def test_chart_image_footnote_is_normalized(self):
         raw = {
             "metadata": {"file_suffix": "pdf", "producer": {"name": "mineru",

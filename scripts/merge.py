@@ -553,6 +553,8 @@ def main(argv: list[str]) -> int:
     else:
         zh_renderer, grid_stats = prepared
     zh_md = middle.render_markdown(zh_mj, image_renderer=zh_renderer)
+    zh_md = github_safe_math(zh_md)
+    zh_md = middle.render_table_math(zh_md)
     md_replacements = middle.glossary_replacements(glossary, glossary_variants)
     zh_md, md_fixed = middle.replace_terms_in_text(zh_md, md_replacements)
 

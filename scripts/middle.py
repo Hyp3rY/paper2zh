@@ -298,6 +298,11 @@ GREEK = {
 def _label_plain(text: str) -> str:
     """把子图注里的简单 LaTeX 转成可读 Unicode；只用于网格标签。"""
     text = text.replace("$", "").strip()
+    accents = {"dot": "\u0307", "ddot": "\u0308", "hat": "\u0302",
+               "bar": "\u0304", "tilde": "\u0303"}
+    def accent(match):
+        return match.group(2) + accents.get(match.group(1), "")
+    text = re.sub(r"\\(dot|ddot|hat|bar|tilde)\{([^{}]*)\}", accent, text)
     text = re.sub(r"\\(?:mathrm|text|mathbf|mathit)\{([^{}]*)\}", r"\1", text)
     text = re.sub(r"\\[a-zA-Z]+", lambda m: GREEK.get(m.group(0)[1:], m.group(0)[1:]), text)
     text = text.replace("{", "").replace("}", "")
