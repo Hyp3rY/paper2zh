@@ -1,0 +1,59 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+import middle
+
+
+class MixedCaptionSchemaTest(unittest.TestCase):
+    def test_chart_image_caption_is_normalized(self):
+        raw = {
+            "metadata": {"file_suffix": "pdf", "producer": {"name": "mineru",
+                                                               "version": "4.2.2"}},
+            "is_full_document": True,
+            "pages": [{
+                "page_idx": 0,
+                "blocks": [{
+                    "type": "chart",
+                    "index": 0,
+                    "bbox": [0, 0, 1, 1],
+                    "content": [
+                        {"type": "chart_body", "index": 0, "content": "images/chart.jpg"},
+                        {"type": "image_caption", "content": [
+                            {"type": "text", "content": "(a) test"}]},
+                    ],
+                }],
+            }],
+        }
+        mj = middle.load_middle(raw)
+        block = mj.pages[0].blocks[0]
+        self.assertEqual(block.content[1].type, "chart_caption")
+
+    def test_chart_image_footnote_is_normalized(self):
+        raw = {
+            "metadata": {"file_suffix": "pdf", "producer": {"name": "mineru",
+                                                               "version": "4.2.2"}},
+            "is_full_document": True,
+            "pages": [{
+                "page_idx": 0,
+                "blocks": [{
+                    "type": "chart",
+                    "index": 0,
+                    "bbox": [0, 0, 1, 1],
+                    "content": [
+                        {"type": "chart_body", "index": 0, "content": "images/chart.jpg"},
+                        {"type": "image_footnote", "content": [
+                            {"type": "text", "content": "note"}]},
+                    ],
+                }],
+            }],
+        }
+        mj = middle.load_middle(raw)
+        block = mj.pages[0].blocks[0]
+        self.assertEqual(block.content[1].type, "chart_footnote")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -144,11 +144,38 @@ def load_raw(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def normalize_visual_caption_types(raw: dict) -> int:
+    """兼容 MinerU 把 image_caption 塞进 chart 块的情况。
+
+    MinerU 的 ChartBlock 只接受 chart_body/chart_caption/chart_footnote；
+    但实际 PDF 解析中，chart 块里出现 image_caption 并不少见。这里在
+    pydantic 校验前做类型归一化，避免整篇解析完成后卡在分块阶段。
+    """
+    changed = 0
+    for page in raw.get("pages", []) or []:
+        for block in page.get("blocks", []) or []:
+            if block.get("type") != "chart":
+                continue
+            for item in block.get("content", []) or []:
+                if not isinstance(item, dict):
+                    continue
+                kind = item.get("type")
+                if kind == "image_caption":
+                    item["type"] = "chart_caption"
+                    changed += 1
+                elif kind == "image_footnote":
+                    item["type"] = "chart_footnote"
+                    changed += 1
+    return changed
+
+
 def load_middle(raw_or_path):
     """返回 pydantic MiddleJson；传入 dict 或路径都可以。"""
     from mineru.types import MiddleJson
 
     raw = load_raw(raw_or_path) if isinstance(raw_or_path, Path) else raw_or_path
+    if isinstance(raw, dict):
+        normalize_visual_caption_types(raw)
     return MiddleJson.model_validate(raw)
 
 
