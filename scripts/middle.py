@@ -400,6 +400,19 @@ def _label_html(text: str) -> str:
 
 TABLE_HTML_RE = re.compile(r"<table\b.*?</table>", re.S | re.I)
 TABLE_MATH_RE = re.compile(r"\$(.+?)\$", re.S)
+TABLE_TD_RE = re.compile(r"<td>(.*?)</td>", re.S | re.I)
+MATH_FONT_STYLE = ("font-family:\'Cambria Math\',\'STIX Two Math\',"
+                   "\'Latin Modern Math\',serif;font-style:italic")
+SINGLE_SYMBOL_RE = re.compile(r"^\s*(?:[A-Za-z]|[Α-ω])\s*$")
+
+
+def _style_plain_symbols(table: str) -> str:
+    def cell_repl(match):
+        inner = match.group(1)
+        if "<" in inner or not SINGLE_SYMBOL_RE.fullmatch(inner):
+            return match.group(0)
+        return f'<td><span style="{MATH_FONT_STYLE}">{inner}</span></td>'
+    return TABLE_TD_RE.sub(cell_repl, table)
 
 
 def render_table_math(md: str) -> str:
@@ -407,10 +420,9 @@ def render_table_math(md: str) -> str:
     def table_repl(match):
         def math_repl(inner):
             body = _label_html(_label_plain(inner.group(1)))
-            return ('<span style="font-family:\'Cambria Math\',\'STIX Two Math\','
-                    '\'Latin Modern Math\',serif;font-style:italic">'
-                    + body + '</span>')
-        return TABLE_MATH_RE.sub(math_repl, match.group(0))
+            return f'<span style="{MATH_FONT_STYLE}">{body}</span>'
+        table = TABLE_MATH_RE.sub(math_repl, match.group(0))
+        return _style_plain_symbols(table)
     return TABLE_HTML_RE.sub(table_repl, md)
 
 

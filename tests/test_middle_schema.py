@@ -43,6 +43,9 @@ class MixedCaptionSchemaTest(unittest.TestCase):
         self.assertIn("<sub>R75</sub>", out)
         self.assertIn("<sup>r</sup>", out)
         self.assertIn("Cambria Math", out)
+        plain = middle.render_table_math("<table><tr><td>x</td></tr></table>")
+        self.assertIn("Cambria Math", plain)
+        self.assertIn(">x</span>", plain)
 
     def test_chart_image_footnote_is_normalized(self):
         raw = {
