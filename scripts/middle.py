@@ -1693,12 +1693,45 @@ def _apply_spans(base: str, spans: list[Any], translations: dict[str, str],
     return rebuild_from_groups(spans, groups, mapping, bilingual=bilingual)
 
 
+def _apply_footnote(block, base: str, translations: dict[str, str],
+                    bilingual: bool) -> list[str]:
+    """脚注按整块合并：英文一行、中文一行，不按 hyperlink 分组交错。"""
+    spans = spans_of(block)
+    if not spans:
+        return []
+    groups = span_groups(spans)
+    missing: list[str] = []
+    zh_spans: list[Any] = []
+    cursor = 0
+    for group_index, (start, end) in enumerate(groups):
+        uid = _group_uid(base, group_index, len(groups), whole_block=True)
+        zh_spans.extend(spans[cursor:start])
+        zh = translations.get(uid)
+        if zh:
+            zh_spans.extend(rebuild_spans(zh))
+        else:
+            zh_spans.extend(spans[start:end])
+            if build_source(spans[start:end])[0]:
+                missing.append(uid)
+        cursor = end
+    zh_spans.extend(spans[cursor:])
+    if bilingual:
+        block.content = list(spans) + [make_span("text", "\n\n")] + zh_spans
+    else:
+        block.content = zh_spans
+    return missing
+
+
 def apply_translations(mj, translations: dict[str, str], *, bilingual: bool = False) -> list[str]:
     """把译文写回中间表示；返回「有原文但没译文」的单元编号。"""
     missing: list[str] = []
     for page_idx, block_index, block in iter_blocks(mj):
         block_type = getattr(block, "type", None)
         base = block_id(page_idx, block_index)
+
+        if block_type == "page_footnote":
+            missing.extend(_apply_footnote(block, base, translations, bilingual))
+            continue
 
         if block_type in TRANSLATABLE_BLOCK_TYPES:
             spans = spans_of(block)
