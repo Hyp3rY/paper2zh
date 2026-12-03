@@ -439,6 +439,20 @@ STRAY_LABEL_RE = re.compile(
 )
 
 
+REFERENCE_HEADING_LINE_RE = re.compile(
+    r"(?m)^(#{1,6})\s*(?:References?|Bibliography|参考文献|參考文獻|参考文獻|参考)\s*$",
+    re.I,
+)
+
+
+def normalize_reference_headings(md: str, *, bilingual: bool = False) -> str:
+    """把参考文献标题统一成中文，双语版保留英文。"""
+    def repl(match):
+        level = match.group(1)
+        return f"{level} References / 参考文献" if bilingual else f"{level} 参考文献"
+    return REFERENCE_HEADING_LINE_RE.sub(repl, md)
+
+
 def strip_stray_figure_labels(md: str) -> str:
     """删掉 grid 与主图注之间残留的 PIV/DUST 这类短标签行。"""
     return STRAY_LABEL_RE.sub(r"\1\n", md)
@@ -555,6 +569,7 @@ def main(argv: list[str]) -> int:
     zh_md = middle.render_markdown(zh_mj, image_renderer=zh_renderer)
     zh_md = github_safe_math(zh_md)
     zh_md = middle.render_table_math(zh_md)
+    zh_md = normalize_reference_headings(zh_md, bilingual=False)
     md_replacements = middle.glossary_replacements(glossary, glossary_variants)
     zh_md, md_fixed = middle.replace_terms_in_text(zh_md, md_replacements)
     meta = middle.paper_metadata_lines(reference_for_cleanup, bilingual=False)
@@ -587,6 +602,7 @@ def main(argv: list[str]) -> int:
     bilingual_md, _ = middle.replace_terms_in_text(bilingual_md, md_replacements)
     bilingual_md = github_safe_math(bilingual_md)
     bilingual_md = middle.render_table_math(bilingual_md)
+    bilingual_md = normalize_reference_headings(bilingual_md, bilingual=True)
     bilingual_md = strip_stray_figure_labels(bilingual_md)
     meta = middle.paper_metadata_lines(reference_for_cleanup, bilingual=True)
     if meta:

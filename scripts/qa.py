@@ -571,9 +571,23 @@ def read_glossary(workdir: Path) -> dict[str, str]:
     return terms
 
 
+REFERENCE_HEADING_RE = re.compile(
+    r"(?m)^\s{0,3}(?:#{1,6}\s*)?"
+    r"(?:References?|Bibliography|参考文献|參考文獻|参考文獻|参考)\s*$",
+    re.I,
+)
+
+
 def strip_references(md: str) -> str:
-    """参考文献之后的部分不参与语言检查。"""
-    for marker in ("## References", "# References", "References\n", "参考文献"):
+    """参考文献之后的部分不参与语言检查。
+
+    不能精确匹配 `## References`：本地模型可能把标题译成 `## 参考`，
+    或写成 `## 参考文献`。按标题行找最后一个参考文献标题。
+    """
+    matches = list(REFERENCE_HEADING_RE.finditer(md))
+    if matches:
+        return md[:matches[-1].start()]
+    for marker in ("References\n", "参考文献"):
         index = md.rfind(marker)
         if index > 0:
             return md[:index]

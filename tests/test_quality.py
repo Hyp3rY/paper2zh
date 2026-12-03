@@ -58,5 +58,25 @@ class CitationSubpanelTest(unittest.TestCase):
         self.assertEqual(qa.citation_counts("Fig. 7")["fig"], 1)
 
 
+class ReferenceHeadingTest(unittest.TestCase):
+    def test_translated_short_heading_is_stripped(self):
+        import qa
+        md = "正文 the result\n\n## 参考\n\n[1] English title and journal\n"
+        self.assertEqual(qa.strip_references(md).strip(), "正文 the result")
+
+    def test_reference_heading_is_normalized(self):
+        import merge
+        self.assertEqual(merge.normalize_reference_headings("## 参考", bilingual=False),
+                         "## 参考文献")
+        self.assertEqual(merge.normalize_reference_headings("## References", bilingual=True),
+                         "## References / 参考文献")
+
+    def test_reference_variants_are_stripped(self):
+        import qa
+        for heading in ("## References", "# Bibliography", "## 参考文献", "## 參考文獻"):
+            md = "正文\n\n" + heading + "\n\n[1] English\n"
+            self.assertNotIn("[1]", qa.strip_references(md))
+
+
 if __name__ == "__main__":
     unittest.main()
