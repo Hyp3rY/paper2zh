@@ -395,6 +395,14 @@ def _label_html(text: str) -> str:
     escaped = re.sub(r"_([A-Za-z0-9∞]+)", r"<sub>\1</sub>", escaped)
     escaped = re.sub(r"\^\{([^{}]+)\}", r"<sup>\1</sup>", escaped)
     escaped = re.sub(r"\^([A-Za-z0-9]+)", r"<sup>\1</sup>", escaped)
+
+    def stack_scripts(match):
+        sub, sup = match.group(1), match.group(2)
+        return ('<span style="display:inline-grid;grid-template-rows:auto auto;'
+                'font-size:65%;line-height:0.9;vertical-align:middle;margin-left:1px">'
+                f'<span>{sup}</span><span>{sub}</span></span>')
+
+    escaped = re.sub(r"<sub>([^<]+)</sub><sup>([^<]+)</sup>", stack_scripts, escaped)
     return escaped
 
 
@@ -1484,12 +1492,16 @@ def html_eq_fragments(markup: str) -> list[str]:
     return [re.sub(r"\s+", "", item) for item in re.findall(r"<eq>(.*?)</eq>", markup, re.S)]
 
 
-def replace_html_text(markup: str, replacements: dict[int, str]) -> str:
+def replace_html_text(markup: str, replacements: dict[int, str],
+                      *, bilingual: bool = False) -> str:
     """按节点下标替换文本节点，标签原样保留。"""
     parts = TAG_RE.split(markup)
     for index, value in replacements.items():
         if index < len(parts) and index % 2 == 0:
-            parts[index] = html.escape(value)
+            escaped = html.escape(value)
+            if bilingual:
+                escaped = escaped.replace("\n\n", "<br>")
+            parts[index] = escaped
     return "".join(parts)
 
 
@@ -1728,15 +1740,17 @@ def apply_translations(mj, translations: dict[str, str], *, bilingual: bool = Fa
                 if not markup:
                     continue
                 replacements: dict[int, str] = {}
-                for node_index, _ in html_units(markup):
+                for node_index, source_text in html_units(markup):
                     uid = f"{base}#t{node_index}"
                     zh = translations.get(uid)
                     if zh:
-                        replacements[node_index] = zh
+                        replacements[node_index] = (
+                            f"{source_text}\n\n{zh}" if bilingual else zh)
                     else:
                         missing.append(uid)
                 if replacements:
-                    body.content = replace_html_text(markup, replacements)
+                    body.content = replace_html_text(
+                        markup, replacements, bilingual=bilingual)
     return missing
 
 

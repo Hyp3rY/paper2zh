@@ -40,8 +40,9 @@ class MixedCaptionSchemaTest(unittest.TestCase):
     def test_table_math_has_sub_and_letter_superscript(self):
         html = r"<table><tr><td>$\\alpha_{R75}^{r}$</td></tr></table>"
         out = middle.render_table_math(html)
-        self.assertIn("<sub>R75</sub>", out)
-        self.assertIn("<sup>r</sup>", out)
+        self.assertIn("inline-grid", out)
+        self.assertIn(">r</span>", out)
+        self.assertIn(">R75</span>", out)
         self.assertIn("Cambria Math", out)
         plain = middle.render_table_math("<table><tr><td>x</td></tr></table>")
         self.assertIn("Cambria Math", plain)
