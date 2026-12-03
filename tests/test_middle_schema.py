@@ -37,6 +37,13 @@ class MixedCaptionSchemaTest(unittest.TestCase):
         self.assertNotIn("$", out)
         self.assertIn("\u03c6\u0307", out)
 
+    def test_table_math_has_sub_and_letter_superscript(self):
+        html = r"<table><tr><td>$\\alpha_{R75}^{r}$</td></tr></table>"
+        out = middle.render_table_math(html)
+        self.assertIn("<sub>R75</sub>", out)
+        self.assertIn("<sup>r</sup>", out)
+        self.assertIn("Cambria Math", out)
+
     def test_chart_image_footnote_is_normalized(self):
         raw = {
             "metadata": {"file_suffix": "pdf", "producer": {"name": "mineru",

@@ -394,7 +394,7 @@ def _label_html(text: str) -> str:
     escaped = re.sub(r"_\{([^{}]+)\}", r"<sub>\1</sub>", escaped)
     escaped = re.sub(r"_([A-Za-z0-9∞]+)", r"<sub>\1</sub>", escaped)
     escaped = re.sub(r"\^\{([^{}]+)\}", r"<sup>\1</sup>", escaped)
-    escaped = re.sub(r"\^([0-9]+)", r"<sup>\1</sup>", escaped)
+    escaped = re.sub(r"\^([A-Za-z0-9]+)", r"<sup>\1</sup>", escaped)
     return escaped
 
 
@@ -406,7 +406,10 @@ def render_table_math(md: str) -> str:
     """HTML 表格里的 $...$ 交给 Markdown 不会渲染；转成简单 HTML 上下标。"""
     def table_repl(match):
         def math_repl(inner):
-            return _label_html(_label_plain(inner.group(1)))
+            body = _label_html(_label_plain(inner.group(1)))
+            return ('<span style="font-family:\'Cambria Math\',\'STIX Two Math\','
+                    '\'Latin Modern Math\',serif;font-style:italic">'
+                    + body + '</span>')
         return TABLE_MATH_RE.sub(math_repl, match.group(0))
     return TABLE_HTML_RE.sub(table_repl, md)
 
