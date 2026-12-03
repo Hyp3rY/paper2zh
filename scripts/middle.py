@@ -400,7 +400,8 @@ def _label_html(text: str) -> str:
         sub, sup = match.group(1), match.group(2)
         cell = 'padding:0;border:none;line-height:1'
         return ('<table style="display:inline-table;vertical-align:middle;font-size:65%;'
-                'line-height:1;border:none;border-collapse:collapse;margin-left:1px">'
+                'line-height:1;border:none;border-collapse:collapse;margin-left:1px;'
+                'white-space:nowrap">'
                 f'<tr><td style="{cell}">{sup}</td></tr>'
                 f'<tr><td style="{cell}">{sub}</td></tr></table>')
 
@@ -412,7 +413,7 @@ TABLE_HTML_RE = re.compile(r"<table\b.*?</table>", re.S | re.I)
 TABLE_MATH_RE = re.compile(r"\$(.+?)\$", re.S)
 TABLE_TD_RE = re.compile(r"<td>(.*?)</td>", re.S | re.I)
 MATH_FONT_STYLE = ("font-family:\'Cambria Math\',\'STIX Two Math\',"
-                   "\'Latin Modern Math\',serif;font-style:italic")
+                   "\'Latin Modern Math\',serif;font-style:italic;white-space:nowrap")
 SINGLE_SYMBOL_RE = re.compile(r"^\s*(?:[A-Za-z]|[Α-ω])\s*$")
 
 
