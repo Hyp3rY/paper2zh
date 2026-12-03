@@ -392,15 +392,18 @@ def _label_html(text: str) -> str:
 
     escaped = _html.escape(text, quote=True)
     escaped = re.sub(r"_\{([^{}]+)\}", r"<sub>\1</sub>", escaped)
-    escaped = re.sub(r"_([A-Za-z0-9∞]+)", r"<sub>\1</sub>", escaped)
+    escaped = re.sub(r"_([A-Za-z0-9∞/,.+\-]+)", r"<sub>\1</sub>", escaped)
     escaped = re.sub(r"\^\{([^{}]+)\}", r"<sup>\1</sup>", escaped)
     escaped = re.sub(r"\^([A-Za-z0-9]+)", r"<sup>\1</sup>", escaped)
 
     def stack_scripts(match):
         sub, sup = match.group(1), match.group(2)
-        return ('<span style="display:inline-grid;grid-template-rows:auto auto;'
-                'font-size:65%;line-height:0.9;vertical-align:middle;margin-left:1px">'
-                f'<span>{sup}</span><span>{sub}</span></span>')
+        return ('<span style="display:inline-block;position:relative;width:1.7em;'
+                'height:1em;vertical-align:middle;font-size:65%;line-height:1;'
+                'white-space:nowrap;margin-left:1px">'
+                f'<span style="position:absolute;left:0;top:-0.55em">{sup}</span>'
+                f'<span style="position:absolute;left:0;bottom:-0.15em">{sub}</span>'
+                '</span>')
 
     escaped = re.sub(r"<sub>([^<]+)</sub><sup>([^<]+)</sup>", stack_scripts, escaped)
     return escaped
