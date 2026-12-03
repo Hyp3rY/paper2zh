@@ -50,6 +50,27 @@ class MixedCaptionSchemaTest(unittest.TestCase):
         self.assertIn("Cambria Math", plain)
         self.assertIn(">x</span>", plain)
 
+    def test_image_chart_subtypes_are_normalized(self):
+        raw = {
+            "metadata": {"file_suffix": "pdf", "producer": {"name": "mineru",
+                                                               "version": "4.2.2"}},
+            "is_full_document": True,
+            "pages": [{"page_idx": 0, "blocks": [{
+                "type": "image", "index": 0, "bbox": [0, 0, 1, 1],
+                "content": [
+                    {"type": "chart_body", "index": 0, "content": "images/x.jpg"},
+                    {"type": "chart_caption", "content": [
+                        {"type": "text", "content": "(a)"}]},
+                    {"type": "chart_footnote", "content": [
+                        {"type": "text", "content": "note"}]},
+                ],
+            }]}],
+        }
+        mj = middle.load_middle(raw)
+        block = mj.pages[0].blocks[0]
+        self.assertEqual([item.type for item in block.content],
+                         ["image_body", "image_caption", "image_footnote"])
+
     def test_paper_metadata_adds_journal_and_doi(self):
         raw = {
             "metadata": {

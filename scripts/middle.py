@@ -145,26 +145,37 @@ def load_raw(path: Path) -> dict[str, Any]:
 
 
 def normalize_visual_caption_types(raw: dict) -> int:
-    """兼容 MinerU 把 image_caption 塞进 chart 块的情况。
+    """兼容 MinerU 在 image/chart 块之间混用子类型的情况。
 
-    MinerU 的 ChartBlock 只接受 chart_body/chart_caption/chart_footnote；
-    但实际 PDF 解析中，chart 块里出现 image_caption 并不少见。这里在
-    pydantic 校验前做类型归一化，避免整篇解析完成后卡在分块阶段。
+    ImageBlock 只接受 image_body/image_caption/image_footnote；
+    ChartBlock 只接受 chart_body/chart_caption/chart_footnote。
+    实际 PDF 解析中两边都可能混入对方的子类型；这里在 pydantic 校验前
+    按父块类型归一化，避免整篇解析完成后卡在分块阶段。
     """
+    pairs = {
+        "image": {
+            "chart_body": "image_body",
+            "chart_caption": "image_caption",
+            "chart_footnote": "image_footnote",
+        },
+        "chart": {
+            "image_body": "chart_body",
+            "image_caption": "chart_caption",
+            "image_footnote": "chart_footnote",
+        },
+    }
     changed = 0
     for page in raw.get("pages", []) or []:
         for block in page.get("blocks", []) or []:
-            if block.get("type") != "chart":
+            mapping = pairs.get(block.get("type"))
+            if not mapping:
                 continue
             for item in block.get("content", []) or []:
                 if not isinstance(item, dict):
                     continue
                 kind = item.get("type")
-                if kind == "image_caption":
-                    item["type"] = "chart_caption"
-                    changed += 1
-                elif kind == "image_footnote":
-                    item["type"] = "chart_footnote"
+                if kind in mapping:
+                    item["type"] = mapping[kind]
                     changed += 1
     return changed
 
