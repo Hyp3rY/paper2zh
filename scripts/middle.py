@@ -398,12 +398,11 @@ def _label_html(text: str) -> str:
 
     def stack_scripts(match):
         sub, sup = match.group(1), match.group(2)
-        return ('<span style="display:inline-block;position:relative;width:1.7em;'
-                'height:1em;vertical-align:middle;font-size:65%;line-height:1;'
-                'white-space:nowrap;margin-left:1px">'
-                f'<span style="position:absolute;left:0;top:-0.55em">{sup}</span>'
-                f'<span style="position:absolute;left:0;bottom:-0.15em">{sub}</span>'
-                '</span>')
+        cell = 'padding:0;border:none;line-height:1'
+        return ('<table style="display:inline-table;vertical-align:middle;font-size:65%;'
+                'line-height:1;border:none;border-collapse:collapse;margin-left:1px">'
+                f'<tr><td style="{cell}">{sup}</td></tr>'
+                f'<tr><td style="{cell}">{sub}</td></tr></table>')
 
     escaped = re.sub(r"<sub>([^<]+)</sub><sup>([^<]+)</sup>", stack_scripts, escaped)
     return escaped
