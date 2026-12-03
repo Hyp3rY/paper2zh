@@ -268,6 +268,9 @@ def prepare(args) -> int:
     mains_moved = middle.split_multi_main_captions_file(source_dir / "middle_json.json")
     if mains_moved:
         paths.say(f"[解析] 拆分同块多主图注：{mains_moved} 处")
+    headers_merged = middle.merge_grouped_table_headers_file(source_dir / "middle_json.json")
+    if headers_merged:
+        paths.say(f"[解析] 合并分组表头：{headers_merged} 处")
 
     progress.finish_stage(f"[解析] 完成：{pdf.name}")
     progress.set_stage("分块")

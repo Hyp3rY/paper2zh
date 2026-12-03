@@ -983,6 +983,67 @@ def _raw_caption_text(item: dict) -> str:
     return " ".join(" ".join(parts).split())
 
 
+TR_RE = re.compile(r"<tr\b[^>]*>.*?</tr>", re.S | re.I)
+TD_RE = re.compile(r"<td\b[^>]*>(.*?)</td>", re.S | re.I)
+TAG_STRIP_RE = re.compile(r"<[^>]+>")
+
+
+def _merge_grouped_header(markup: str) -> tuple[str, int]:
+    """把被拆成多格的分组表头按重复列周期合并，补 colspan。"""
+    rows = TR_RE.findall(markup)
+    if len(rows) < 2:
+        return markup, 0
+    first = TD_RE.findall(rows[0])
+    second = TD_RE.findall(rows[1])
+    if len(first) < 5 or len(first) != len(second):
+        return markup, 0
+    if any("colspan" in row.lower() for row in first):
+        return markup, 0
+    tail = [re.sub(r"\s+", " ", TAG_STRIP_RE.sub("", cell)).strip() for cell in second[1:]]
+    period = 0
+    for width in range(2, len(tail) // 2 + 1):
+        if len(tail) % width:
+            continue
+        if all(tail[i] == tail[i % width] for i in range(len(tail))):
+            period = width
+            break
+    if not period or len(first) != 1 + period * (len(tail) // period):
+        return markup, 0
+    header = first[0]
+    merged = [f'<td colspan="{period}">' + " ".join(
+        cell.strip() for cell in first[1 + n * period:1 + (n + 1) * period]) + "</td>"
+        for n in range(len(tail) // period)]
+    new_row = "<tr><td>" + header + "</td>" + "".join(merged) + "</tr>"
+    return markup.replace(rows[0], new_row, 1), 1
+
+
+def merge_grouped_table_headers_file(path) -> int:
+    """表头按重复列模式合并；写入 middle_json。"""
+    import json
+    from pathlib import Path
+
+    file = Path(path)
+    try:
+        raw = json.loads(file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return 0
+    changed = 0
+    for page in raw.get("pages", []) or []:
+        for block in page.get("blocks", []) or []:
+            if block.get("type") != "table":
+                continue
+            for item in block.get("content", []) or []:
+                if item.get("type") != "table_body":
+                    continue
+                markup, count = _merge_grouped_header(str(item.get("content", "")))
+                if count:
+                    item["content"] = markup
+                    changed += count
+    if changed:
+        file.write_text(json.dumps(raw, ensure_ascii=False, indent=1), encoding="utf-8")
+    return changed
+
+
 def split_multi_main_captions_file(path) -> int:
     """一个视觉块挂了两幅主图注时，把前一幅移给上一张图。"""
     import json

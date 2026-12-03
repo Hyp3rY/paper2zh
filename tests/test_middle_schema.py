@@ -50,6 +50,18 @@ class MixedCaptionSchemaTest(unittest.TestCase):
         self.assertIn("Cambria Math", plain)
         self.assertIn(">x</span>", plain)
 
+    def test_grouped_table_header_gets_colspan(self):
+        markup = (
+            "<table><tr><td></td><td>A</td><td>param</td><td>= 1</td>"
+            "<td>B</td><td>param</td><td>= 2</td></tr>"
+            "<tr><td>Mode</td><td>p</td><td>q</td><td>r</td>"
+            "<td>p</td><td>q</td><td>r</td></tr></table>"
+        )
+        out, count = middle._merge_grouped_header(markup)
+        self.assertEqual(count, 1)
+        self.assertIn('colspan="3"', out)
+        self.assertIn('<td></td><td colspan="3">A param = 1</td>', out)
+
     def test_chart_image_footnote_is_normalized(self):
         raw = {
             "metadata": {"file_suffix": "pdf", "producer": {"name": "mineru",
