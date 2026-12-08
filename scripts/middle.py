@@ -282,7 +282,7 @@ def _is_subfigure_caption(item: Any) -> bool:
         return False
     spans = spans_of(item) or []
     text, _ = build_source(spans)
-    return bool(SUBFIGURE_RE.match(text.strip()))
+    return bool(SUBFIGURE_PREFIX_RE.match(text.strip()))
 
 
 def _visual_bbox(block: Any) -> tuple[float, float, float, float] | None:

@@ -71,6 +71,24 @@ class MixedCaptionSchemaTest(unittest.TestCase):
         self.assertEqual([item.type for item in block.content],
                          ["image_body", "image_caption", "image_footnote"])
 
+    def test_subfigure_caption_with_text_is_recognized(self):
+        raw = {
+            "metadata": {"file_suffix": "pdf", "producer": {"name": "mineru",
+                                                               "version": "4.2.2"}},
+            "is_full_document": True,
+            "pages": [{"page_idx": 0, "blocks": [{
+                "type": "chart", "index": 0, "bbox": [0, 0, 1, 1],
+                "content": [
+                    {"type": "chart_body", "index": 0, "content": "images/x.jpg"},
+                    {"type": "chart_caption", "content": [
+                        {"type": "text", "content": "(b) J = 0.50 - Inboard up"}]},
+                ],
+            }]}],
+        }
+        mj = middle.load_middle(raw)
+        caption = mj.pages[0].blocks[0].content[1]
+        self.assertTrue(middle._is_subfigure_caption(caption))
+
     def test_paper_metadata_adds_journal_and_doi(self):
         raw = {
             "metadata": {
