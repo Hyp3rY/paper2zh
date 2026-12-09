@@ -572,7 +572,7 @@ def main(argv: list[str]) -> int:
     if args.command == "doctor":
         return doctor(args)
     if args.command == "version":
-        paths.say("paper2zh 1.3.0（本项目 1.3.0；MinerU 4.2.x）")
+        paths.say("paper2zh 1.3.1（本项目 1.3.1；MinerU 4.2.x）")
         return paths.EXIT_OK
     parser.print_help()
     return paths.EXIT_OK
