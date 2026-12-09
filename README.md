@@ -170,19 +170,26 @@ paper2zh 只负责解析、切块、回填和质检；**真正翻译的是你选
 
 ### 在线模型调度本机 LM Studio（可选，对配置要求略高）
 
-本机装了 LM Studio 并加载了本地模型的话，Agent 会问是否使用本地模型，节省翻译时昂贵的 token 输出费用：
+本机装了 LM Studio 并加载了本地模型的话，Agent 会问是否使用本地模型，节省翻译时昂贵的 token 输出费用。
+
+**首选 Hy-MT3-7B**：腾讯混元的翻译专精模型，Apache 2.0，7B 体量、量化后约 4–5 GB。
+我们实测下来，它的中文自然度、术语保持和输出干净程度比 Qwen3.5-9B 更顺手，速度也更快；
+`local` 会自动识别 Hy-MT3，使用官方翻译/术语任务模板，不再套用通用 system prompt。
 
 ```cmd
-paper2zh.cmd prepare "论文.pdf" --local-model "qwen/qwen3.5-9b"
+paper2zh.cmd prepare "论文.pdf" --local-model "hy-mt3-7b"
 paper2zh.cmd local --workdir "<产物目录>" --limit 20
 ```
+
+如果已经加载的是 Qwen 等其他本地模型，也可以继续用，只是提示词和采样参数走通用本地模式。
 
 `local` 会逐段调用 LM Studio 的本地接口（关闭 thinking），单段上下文约 500 token，
 8 GB 显存 / 8–16k 上下文也能跑；翻完照常 `finish`。
 
 - **只使用 LM Studio 里已经加载的模型**，不会自动加载；多个模型同时加载时会要求你指定；
 - `paper2zh.cmd local --probe` 可以看当前已加载的是哪个；
-- 解析完如果检测到本地模型，工具会提示你选择。
+- 解析完如果检测到本地模型，工具会提示你选择；
+- Hy-MT3 的官方任务示例已放在 `references/hy-mt3-task-examples.md`，不依赖 GitHub。
 
 **成本参考（同一篇 18 页论文，实测）**
 
@@ -199,33 +206,42 @@ paper2zh.cmd local --workdir "<产物目录>" --limit 20
 > 后台跑、批量跑才是本地模式划算的地方。
 
 
-### 本地翻译质量（9B 级模型）
+### 本地翻译质量（Hy-MT3-7B 优先）
 
-实测 18 页论文：本地译文可读、公式和数字完整，但有三个常见短板：
+实测 18 页论文，Hy-MT3-7B 的译文可读、公式和数字完整，中文比 Qwen3.5-9B 更自然，
+术语保持和输出干净程度也更好；Qwen3.5-9B 仍可备用。
 
-- 术语会可能会被临时换为同义或近义词；
+本地模型仍有三个常见短板：
+
+- 术语偶尔会被临时换为同义或近义词；
 - 作者名会被音译；
 - 少量字面直译和语序问题。
 
 新版 `finish` 会自动按 `glossary.csv` 统一术语、恢复作者原名、清理中文连字符；
 语义问题仍需在线模型检查。**术语表先用当前在线模型确认**，本地模型只负责按表翻译。
 
+> 这是实测体感，不是严格 benchmark：Hy-MT3 是翻译专精模型，Qwen 是通用模型；
+> 格式、公式和术语最终仍由脚本校验，不能只靠模型的“听话程度”。
+
 ### 本地配置及模型参数（实测）
 
 | 项 | 设定 |
 |---|---|
-| 模型 | Qwen3.5-9B Q4（约 6.5 GB 权重） |
+| 首选模型 | Hy-MT3-7B（Apache 2.0，Q4 约 4–5 GB） |
+| 备选模型 | Qwen3.5-9B Q4（约 6.5 GB 权重） |
 | CPU | Intel(R) Core(TM) i9-9900KF CPU @ 3.60GHz |
 | RAM | 32 GB DDR4 3200 |
 | 显卡 | NVIDIA GeForce RTX 2070 Laptop |
-| 上下文 | 19831 |
+| 上下文 | 8192+（Hy-MT3-7B 官方上限 8192） |
 | GPU Offload | 拉满 |
 | Enable Thinking | **关**（否则只输出 reasoning） |
-| Temperature | 0.2 |
-| Top P | 0.2 |
-| Presence Penalty | 0.2 |
+| Temperature | Hy-MT3：0.7；Qwen：0.2 |
+| Top P | Hy-MT3：0.6；Qwen：0.2 |
+| Top K | Hy-MT3：20 |
+| Repetition Penalty | Hy-MT3：1.05 |
+| Presence Penalty | Qwen：0.2 |
 | Max Concurrent | 1 |
-| 翻译速度 | 40 tok/s |
+| 翻译速度 | Hy-MT3：约 45–55 tok/s；Qwen：约 40 tok/s |
 | 已加载模型 | 只加载一个；`local` 只使用已加载的模型 |
 
 
