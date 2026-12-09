@@ -232,7 +232,7 @@ paper2zh.cmd local --workdir "<产物目录>" --limit 20
 | CPU | Intel(R) Core(TM) i9-9900KF CPU @ 3.60GHz |
 | RAM | 32 GB DDR4 3200 |
 | 显卡 | NVIDIA GeForce RTX 2070 Laptop |
-| 上下文 | 8192+（Hy-MT3-7B 官方上限 8192） |
+| 上下文 | 4096（Hy-MT3-7B 官方建议 4096） |
 | GPU Offload | 拉满 |
 | Enable Thinking | **关**（否则只输出 reasoning） |
 | Temperature | Hy-MT3：0.7；Qwen：0.2 |
