@@ -50,6 +50,20 @@ class MixedCaptionSchemaTest(unittest.TestCase):
         self.assertIn("Cambria Math", plain)
         self.assertIn(">x</span>", plain)
 
+    def test_pipe_table_math_is_rendered(self):
+        md = "| a | $x$ |\n| --- | --- |\n| b | $\\alpha_{R75}^{r}$ |\n"
+        out = middle.render_table_math(md)
+        self.assertNotIn("$", out)
+        self.assertIn(">R75</td>", out)
+        self.assertIn("inline-table", out)
+
+    def test_bilingual_table_cell_is_not_interleaved(self):
+        markup = "<table><tr><td>Hello <eq>T</eq> world</td></tr></table>"
+        out = middle.replace_table_cells_bilingual(markup, {6: "你好", 10: "世界"})
+        self.assertEqual(out.count("<br>"), 1)
+        self.assertIn("Hello <eq>T</eq> world<br>你好", out)
+        self.assertIn("世界", out)
+
     def test_image_chart_subtypes_are_normalized(self):
         raw = {
             "metadata": {"file_suffix": "pdf", "producer": {"name": "mineru",

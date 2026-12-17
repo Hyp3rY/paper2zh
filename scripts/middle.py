@@ -438,14 +438,26 @@ def _style_plain_symbols(table: str) -> str:
 
 
 def render_table_math(md: str) -> str:
-    """HTML 表格里的 $...$ 交给 Markdown 不会渲染；转成简单 HTML 上下标。"""
+    """表格里的 $...$ 交给 Markdown 不会渲染；转成简单 HTML 上下标。
+
+    同时处理 HTML 表格和 MinerU 输出的 Markdown pipe 表格。
+    """
+    def math_repl(inner):
+        body = _label_html(_label_plain(inner.group(1)))
+        return f'<span style="{MATH_FONT_STYLE}">{body}</span>'
+
     def table_repl(match):
-        def math_repl(inner):
-            body = _label_html(_label_plain(inner.group(1)))
-            return f'<span style="{MATH_FONT_STYLE}">{body}</span>'
         table = TABLE_MATH_RE.sub(math_repl, match.group(0))
         return _style_plain_symbols(table)
-    return TABLE_HTML_RE.sub(table_repl, md)
+
+    md = TABLE_HTML_RE.sub(table_repl, md)
+    lines: list[str] = []
+    for line in md.splitlines(keepends=True):
+        stripped = line.strip()
+        if stripped.startswith("|") and stripped.endswith("|"):
+            line = TABLE_MATH_RE.sub(math_repl, line)
+        lines.append(line)
+    return "".join(lines)
 
 
 def _grid_html(cells: list[dict], captions: dict[str, str] | None = None) -> str:
@@ -1564,6 +1576,48 @@ def rebuild_from_groups(spans: list[Any], groups: list[tuple[int, int]],
     return out
 
 
+def replace_table_cells_bilingual(markup: str,
+                                   translations: dict[int, str]) -> str:
+    """双语表格按单元格合并：English<br>中文，避免按 text node 交错。"""
+    parts = TAG_RE.split(markup)
+    out: list[str] = []
+    index = 0
+    cell_open = re.compile(r"^<(?:td|th)\b", re.I)
+    cell_close = re.compile(r"^</(?:td|th)>", re.I)
+    while index < len(parts):
+        part = parts[index]
+        if index % 2 == 1 and cell_open.match(part):
+            opening = part
+            source_inner: list[str] = []
+            chinese_inner: list[str] = []
+            translated = False
+            index += 1
+            while index < len(parts):
+                current = parts[index]
+                if index % 2 == 1 and cell_close.match(current):
+                    closing = current
+                    index += 1
+                    break
+                source_inner.append(current)
+                if index % 2 == 0 and index in translations:
+                    chinese_inner.append(html.escape(translations[index]))
+                    translated = True
+                else:
+                    chinese_inner.append(current)
+                index += 1
+            else:
+                closing = ""
+            if translated:
+                out.append(opening + "".join(source_inner) + "<br>"
+                           + "".join(chinese_inner) + closing)
+            else:
+                out.append(opening + "".join(source_inner) + closing)
+            continue
+        out.append(part)
+        index += 1
+    return "".join(out)
+
+
 # ---------------------------------------------------------------- 表格 HTML
 
 
@@ -1889,13 +1943,15 @@ def apply_translations(mj, translations: dict[str, str], *, bilingual: bool = Fa
                     uid = f"{base}#t{node_index}"
                     zh = translations.get(uid)
                     if zh:
-                        replacements[node_index] = (
-                            f"{source_text}\n\n{zh}" if bilingual else zh)
+                        replacements[node_index] = zh
                     else:
                         missing.append(uid)
                 if replacements:
-                    body.content = replace_html_text(
-                        markup, replacements, bilingual=bilingual)
+                    if bilingual:
+                        body.content = replace_table_cells_bilingual(
+                            markup, replacements)
+                    else:
+                        body.content = replace_html_text(markup, replacements)
     return missing
 
 
