@@ -1187,8 +1187,18 @@ def repair_table_prose_file(path) -> int:
                 },
             ]
             blocks[insert_at:insert_at] = new_blocks
+            body_types = {"image": "image_body", "table": "table_body",
+                          "chart": "chart_body"}
             for block_index, item in enumerate(blocks):
                 item["index"] = block_index
+                body_type = body_types.get(item.get("type"))
+                if not body_type:
+                    continue
+                for child in item.get("content", []) or []:
+                    if child.get("type") == body_type:
+                        child["index"] = block_index
+                        if item.get("bbox") is not None:
+                            child["bbox"] = item["bbox"]
             repaired += 1
             break
     if repaired:

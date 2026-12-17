@@ -53,6 +53,29 @@ class TableProseTest(unittest.TestCase):
                              ["table", "paragraph_title", "text"])
             self.assertNotIn("1. Introduction", blocks[0]["content"][0]["content"])
 
+    def test_repair_keeps_visual_body_index_in_sync(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        import middle
+        raw = {"pages": [{"page_idx": 0, "blocks": [
+            {"type": "table", "index": 3, "bbox": [0, 0, 1, 1], "content": [
+                {"type": "table_body", "index": 3, "bbox": [0, 0, 1, 1], "content":
+                 "<table><tr><td>1. Introduction</td></tr>"
+                 "<tr><td>" + "This is a long prose sentence. " * 10 + "</td></tr></table>"}
+            ]},
+            {"type": "page_footnote", "index": 4, "bbox": [0, 0, 1, 1],
+             "content": [{"type": "text", "content": "note"}]},
+        ]}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "middle.json"
+            path.write_text(json.dumps(raw), encoding="utf-8")
+            self.assertEqual(middle.repair_table_prose_file(path), 1)
+            data = json.loads(path.read_text(encoding="utf-8"))
+            blocks = data["pages"][0]["blocks"]
+            table = blocks[0]
+            self.assertEqual(table["content"][0]["index"], table["index"])
+
     def test_split_caption_is_joined(self):
         import json
         import tempfile
