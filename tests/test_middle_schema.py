@@ -74,6 +74,12 @@ class MixedCaptionSchemaTest(unittest.TestCase):
         self.assertEqual(plan[(0, 1)]["group"], "0:0:1")
         self.assertEqual(plan[(0, 3)]["group"], "0:2:3")
 
+    def test_private_use_symbols_are_normalized(self):
+        self.assertEqual(
+            middle.normalize_private_use_symbols("\uf064q/q\uf0a5 and \uf064\uf071; U\uf03d1; s\uf03c7; d\uf0a32"),
+            "δq/q∞ and δθ; U=1; s<7; d≤2",
+        )
+
     def test_pipe_table_math_is_rendered(self):
         md = "| a | $x$ |\n| --- | --- |\n| b | $\\alpha_{R75}^{r}$ |\n"
         out = middle.render_table_math(md)

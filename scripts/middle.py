@@ -25,6 +25,34 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator
 
+# MinerU / PDF Symbol 字体常把字符抽成 Unicode 私有区（U+F000 附近）。
+# 这些不是论文内容，而是字体编码；渲染前统一映射回标准 Unicode。
+SYMBOL_PUA_MAP = {
+    "\uf02d": "−", "\uf03c": "<", "\uf03d": "=", "\uf03e": ">",
+    "\uf061": "α", "\uf062": "β", "\uf063": "χ", "\uf064": "δ",
+    "\uf065": "ε", "\uf066": "φ", "\uf067": "γ", "\uf068": "η",
+    "\uf069": "ι", "\uf06a": "ϑ", "\uf06b": "κ", "\uf06c": "λ",
+    "\uf06d": "μ", "\uf06e": "ν", "\uf06f": "ο", "\uf070": "π",
+    "\uf071": "θ", "\uf072": "ρ", "\uf073": "σ", "\uf074": "τ",
+    "\uf075": "υ", "\uf076": "ϖ", "\uf077": "ω", "\uf078": "ξ",
+    "\uf079": "ψ", "\uf07a": "ζ", "\uf0a3": "≤", "\uf0a5": "∞",
+    "\uf0b0": "°", "\uf0b1": "±", "\uf0b4": "×", "\uf0b7": "•",
+    "\uf0d6": "∂", "\uf0d7": "÷",
+}
+_SYMBOL_PUA_TABLE = str.maketrans(SYMBOL_PUA_MAP)
+
+
+def normalize_private_use_symbols(value: Any) -> Any:
+    """递归归一化 Symbol 字体私有区码；只改字符串，不动结构。"""
+    if isinstance(value, str):
+        return value.translate(_SYMBOL_PUA_TABLE)
+    if isinstance(value, list):
+        return [normalize_private_use_symbols(item) for item in value]
+    if isinstance(value, dict):
+        return {key: normalize_private_use_symbols(item) for key, item in value.items()}
+    return value
+
+
 # 会翻译的块（按提示词 4.3）
 TRANSLATABLE_BLOCK_TYPES = {
     "text": "paragraph",
@@ -376,6 +404,7 @@ def load_middle(raw_or_path):
     raw = load_raw(raw_or_path) if isinstance(raw_or_path, Path) else raw_or_path
     if isinstance(raw, dict):
         normalize_visual_caption_types(raw)
+        raw = normalize_private_use_symbols(raw)
     return MiddleJson.model_validate(raw)
 
 
@@ -2174,6 +2203,10 @@ def _apply_footnote(block, base: str, translations: dict[str, str],
 
 def apply_translations(mj, translations: dict[str, str], *, bilingual: bool = False) -> list[str]:
     """把译文写回中间表示；返回「有原文但没译文」的单元编号。"""
+    for unit_id, value in list(translations.items()):
+        normalized = normalize_private_use_symbols(value)
+        if normalized != value:
+            translations[unit_id] = normalized
     missing: list[str] = []
     for page_idx, block_index, block in iter_blocks(mj):
         block_type = getattr(block, "type", None)
