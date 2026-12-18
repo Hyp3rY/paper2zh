@@ -40,16 +40,26 @@ SYMBOL_PUA_MAP = {
     "\uf0d6": "∂", "\uf0d7": "÷",
 }
 _SYMBOL_PUA_TABLE = str.maketrans(SYMBOL_PUA_MAP)
+SYMBOL_PUA_HTML_MAP = dict(SYMBOL_PUA_MAP)
+SYMBOL_PUA_HTML_MAP.update({"\uf03c": "&lt;", "\uf03e": "&gt;"})
+_SYMBOL_PUA_HTML_TABLE = str.maketrans(SYMBOL_PUA_HTML_MAP)
 
 
-def normalize_private_use_symbols(value: Any) -> Any:
-    """递归归一化 Symbol 字体私有区码；只改字符串，不动结构。"""
+def normalize_private_use_symbols(value: Any, *, html_context: bool = False) -> Any:
+    """递归归一化 Symbol 字体私有区码；HTML 表格内的 < > 要转义。"""
     if isinstance(value, str):
-        return value.translate(_SYMBOL_PUA_TABLE)
+        table = _SYMBOL_PUA_HTML_TABLE if html_context else _SYMBOL_PUA_TABLE
+        return value.translate(table)
     if isinstance(value, list):
-        return [normalize_private_use_symbols(item) for item in value]
+        return [normalize_private_use_symbols(item, html_context=html_context)
+                for item in value]
     if isinstance(value, dict):
-        return {key: normalize_private_use_symbols(item) for key, item in value.items()}
+        is_table_body = value.get("type") == "table_body"
+        return {
+            key: normalize_private_use_symbols(
+                item, html_context=html_context or (is_table_body and key == "content"))
+            for key, item in value.items()
+        }
     return value
 
 

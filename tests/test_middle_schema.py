@@ -80,6 +80,20 @@ class MixedCaptionSchemaTest(unittest.TestCase):
             "δq/q∞ and δθ; U=1; s<7; d≤2",
         )
 
+    def test_private_use_less_than_in_table_is_escaped(self):
+        raw = {
+            "metadata": {"file_suffix": "pdf", "producer": {"name": "mineru",
+                                                               "version": "4.2.2"}},
+            "is_full_document": True,
+            "pages": [{"page_idx": 0, "blocks": [{
+                "type": "table", "index": 0, "bbox": [0, 0, 1, 1],
+                "content": [{"type": "table_body", "index": 0,
+                             "content": "<table><tr><td>s\uf03c7 m</td></tr></table>"}],
+            }]}],
+        }
+        mj = middle.load_middle(raw)
+        self.assertIn("s&lt;7 m", str(mj.pages[0].blocks[0].content[0].content))
+
     def test_pipe_table_math_is_rendered(self):
         md = "| a | $x$ |\n| --- | --- |\n| b | $\\alpha_{R75}^{r}$ |\n"
         out = middle.render_table_math(md)
