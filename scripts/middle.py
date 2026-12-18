@@ -186,6 +186,8 @@ def _group_crop_bbox(page, blocks, positions):
     main_boxes = []
     for pos in positions:
         block = blocks[pos]
+        if getattr(block, "type", None) not in {"image", "chart"}:
+            continue
         if getattr(block, "bbox", None):
             boxes.append(tuple(block.bbox))
         for item in getattr(block, "content", []) or []:
@@ -818,6 +820,57 @@ def detect_figure_grids(reference, label_reference=None, bilingual_labels=False)
                         "group": group_key,
                     }
             index = cursor
+
+    # 图组外的无主图注视觉块（MinerU 常把底行/侧栏单独成块）：
+    # 与已有组 bbox 重叠且没有主图注的，并回该组，避免裁剪漏掉半张图。
+    for page in reference.pages:
+        blocks = list(page.blocks or [])
+        visual = {pos for pos, block in enumerate(blocks)
+                  if getattr(block, "type", None) in {"image", "chart"}}
+        groups: dict[str, list[int]] = {}
+        for (page_idx, pos), entry in plan.items():
+            if page_idx == page.page_idx:
+                try:
+                    _, first, last = entry["group"].split(":")
+                    group = entry["group"]
+                except (KeyError, ValueError):
+                    continue
+                groups.setdefault(group, []).extend(range(int(first), int(last) + 1))
+        for group, members in list(groups.items()):
+            members = sorted(set(pos for pos in members if pos in visual))
+            if not members:
+                continue
+            known = members[:]
+            changed = False
+            for pos in sorted(visual - set(known)):
+                block = blocks[pos]
+                bbox = _bbox_of(block)
+                if not bbox or _has_main_caption(block):
+                    continue
+                boxes = [_bbox_of(blocks[item]) for item in known]
+                boxes = [box for box in boxes if box]
+                if not boxes:
+                    continue
+                gx0 = min(box[0] for box in boxes)
+                gy0 = min(box[1] for box in boxes)
+                gx1 = max(box[2] for box in boxes)
+                gy1 = max(box[3] for box in boxes)
+                x_overlap = min(gx1, bbox[2]) - max(gx0, bbox[0])
+                y_overlap = min(gy1, bbox[3]) - max(gy0, bbox[1])
+                if x_overlap <= 0.03:
+                    continue
+                if y_overlap < -0.03:
+                    continue
+                known.append(pos)
+                changed = True
+            if not changed:
+                continue
+            new_group = f"{page.page_idx}:{min(known)}:{max(known)}"
+            for (page_idx, pos), entry in list(plan.items()):
+                if page_idx == page.page_idx and entry.get("group") == group:
+                    entry["group"] = new_group
+            for pos in sorted(set(known) - set(members)):
+                plan[(page.page_idx, pos)] = {"html": "", "group": new_group}
     return plan
 
 

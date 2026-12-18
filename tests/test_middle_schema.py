@@ -51,8 +51,8 @@ class MixedCaptionSchemaTest(unittest.TestCase):
         self.assertIn(">x</span>", plain)
 
     def test_figure_group_resets_after_main_caption(self):
-        def chart(index, captions):
-            return {"type": "chart", "index": index, "bbox": [0, 0, 1, 1], "content": [
+        def chart(index, captions, top=0.0):
+            return {"type": "chart", "index": index, "bbox": [0, top, 1, top + 0.1], "content": [
                 {"type": "chart_body", "index": index,
                  "image_path": f"images/{index}.jpg", "content": ""},
                 *[{"type": "chart_caption", "content": [
@@ -65,8 +65,8 @@ class MixedCaptionSchemaTest(unittest.TestCase):
             "pages": [{"page_idx": 0, "blocks": [
                 chart(0, ["(a)"]),
                 chart(1, ["(b)", "Fig. 1. first"]),
-                chart(2, []),
-                chart(3, ["(b)", "Fig. 2. second"]),
+                chart(2, [], top=0.2),
+                chart(3, ["(b)", "Fig. 2. second"], top=0.2),
             ]}],
         }
         mj = middle.load_middle(raw)
