@@ -447,7 +447,7 @@ def make_image_renderer():
             cap = "100%"
         style = (f' style="width:100%;max-width:min(100%,max(480px,45vw));'
                  'max-height:min(42vh,420px);object-fit:contain;height:auto"')
-        # alt 留空：图注里常带 $…$ 与「图 3」这类引用，
+        # alt 留空：图注里常带 $…$ 与图表引用，
         # 塞进 alt 会被公式/引用闸门重复计数（实测 fig 29→32、行内 $ 90→92）。
         return f'<img src="{_html.escape(source, quote=True)}"{style} alt="">'
 
@@ -515,7 +515,7 @@ def _label_plain(text: str) -> str:
 
 
 def _caption_groups(block) -> list[str]:
-    """把同一子图被拆成多行的 caption 合回去；跳过 PIV/DUST 这类短噪声。"""
+    """把同一子图被拆成多行的 caption 合回去；跳过短噪声标签。"""
     groups: list[str] = []
     current = ""
     for raw in _caption_texts(block):
@@ -653,7 +653,7 @@ def _grid_html(cells: list[dict], captions: dict[str, str] | None = None) -> str
     """把同页、同一图组的子图排成响应式网格。
 
     先按 top 分行、行内按 left 排；列数沿用原图（3×3 不会被压成 2 列）。
-    若标签数等于行数（如每行 DUST/PIV 两图共用 (a)(b)(c)），标签按行居中；
+    若标签数等于行数（如每行两张图共用 (a)(b)(c)），标签按行居中；
     否则按每张图重新编号并补齐说明。
     """
     import html as _html
@@ -831,7 +831,7 @@ def detect_figure_grids(reference, label_reference=None, bilingual_labels=False)
                     segments.append(run[start:position])
                     start = position
                 elif main and not sub and has_main:
-                    # 连续两张各自带整图图注（如 Fig.7、Fig.8）：
+                    # 连续两张各自带整图图注（如 Fig. X、Fig. Y）：
                     # 第二张开始新的一组，不能并排成一张。
                     segments.append(run[start:position])
                     start = position
@@ -859,7 +859,7 @@ def detect_figure_grids(reference, label_reference=None, bilingual_labels=False)
                         break
                     width = max(bbox[2] - bbox[0], 0.0)
                     height = max(bbox[3] - bbox[1], 0.0)
-                    # 色标/比例尺常是独立小条带；别把 PIV/DUST 的色标当成子图。
+                    # 色标/比例尺常是独立小条带；别把色标标签当成子图。
                     if height < 0.09 and height > 0 and width / height > 2.5:
                         continue
                     label_block = label_blocks.get((page.page_idx, block_index), block)
@@ -1109,9 +1109,9 @@ def enforce_glossary(mj, glossary: dict[str, str], reference=None,
 
 
 INSTITUTION_RE = re.compile(
-    r"\b(?:Department|Dipartimento|University|Università|Politecnico|Institute|"
-    r"Istituto|Laboratory|Laboratorio|School|Faculty|College)\b|"
-    r"\b(?:via|street|straße|road)\b|P\.?O\.?\s*Box|\b\d{5}\b",
+    r"\b(?:Department|University|Institute|"
+    r"Laboratory|School|Faculty|College|Academy|Center|Centre)\b|"
+    r"\b(?:street|road)\b|P\.?O\.?\s*Box|\b\d{5}\b",
     re.I,
 )
 

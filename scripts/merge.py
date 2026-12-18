@@ -454,7 +454,7 @@ def normalize_reference_headings(md: str, *, bilingual: bool = False) -> str:
 
 
 def strip_stray_figure_labels(md: str) -> str:
-    """删掉 grid 与主图注之间残留的 PIV/DUST 这类短标签行。"""
+    """删掉 grid 与主图注之间残留的短标签行。"""
     return STRAY_LABEL_RE.sub(r"\1\n", md)
 
 

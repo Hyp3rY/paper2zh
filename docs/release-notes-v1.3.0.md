@@ -48,7 +48,7 @@ uid / kind / continues_prev / continues_next / source
 - `sentence` 闸门跳过 `continues_prev/next`，不再把已经接回的跨页断句误报；
 - `count` 返回真实总数，不再被展示上限截断；
 - 图注公式只校验集合，不因中文语序前置而退回；正文仍校验顺序；
-- 机构地址（`Politecnico / via / 邮编`）不再被误判成作者行；
+- 机构地址（`Department / street / 邮编`）不再被误判成作者行；
 - 纯文本与 `$...$` 术语不能互换，SKILL 已写明；
 - `GLOSSARY_VARIANTS` 从代码移除，改为可选的
   `<产物目录>\glossary_variants.json`；

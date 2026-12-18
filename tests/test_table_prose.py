@@ -85,9 +85,9 @@ class TableProseTest(unittest.TestCase):
             "type": "image", "index": 0, "bbox": [0, 0, 1, 1],
             "content": [
                 {"type": "image_caption", "content": [
-                    {"type": "text", "content": "(b) horizontal axis - Counter-"}]},
+                    {"type": "text", "content": "(b) horizontal axis - Left-"}]},
                 {"type": "image_caption", "content": [
-                    {"type": "text", "content": "rotating"}]},
+                    {"type": "text", "content": "hand"}]},
             ],
         }]}]}
         with tempfile.TemporaryDirectory() as tmp:
@@ -97,7 +97,7 @@ class TableProseTest(unittest.TestCase):
             data = json.loads(path.read_text(encoding="utf-8"))
             content = data["pages"][0]["blocks"][0]["content"]
             self.assertEqual(len(content), 1)
-            self.assertIn("Counter-rotating", middle._raw_caption_text(content[0]))
+            self.assertIn("Left-hand", middle._raw_caption_text(content[0]))
 
     def test_extra_main_caption_moves_to_previous_visual(self):
         import json
