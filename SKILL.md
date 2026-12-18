@@ -28,9 +28,10 @@ whenToUse: 用户给出英文论文 PDF 并要求中文版本、中文 Markdown�
 paper2zh.cmd prepare "D:\论文\paper.pdf"          :: 解析 + 切块，自动选档位
 paper2zh.cmd next --workdir "<产物目录>" --limit 8 --json
 paper2zh.cmd apply --workdir "<产物目录>" --file "<提交件>"
-paper2zh.cmd finish --workdir "<产物目录>" [--docx] :: 回填 + 渲染 + 质检（--docx 顺带出 Word）
+paper2zh.cmd finish --workdir "<产物目录>" [--docx] [--pdf] :: 回填 + 渲染 + 质检（可顺带出 Word/PDF）
 paper2zh.cmd status --workdir "<产物目录>"          :: 一行状态，随时可查
 paper2zh.cmd export --workdir "<产物目录>"          :: 补出 Word（中文版 + 中英对照）
+paper2zh.cmd export --workdir "<产物目录>" --pdf    :: 补出 PDF（需要本机 Edge/Chrome）
 paper2zh.cmd where                                  :: 打印安装位置/脚本目录/解释器路径
 ```
 
@@ -302,8 +303,10 @@ paper2zh.cmd finish --workdir "<产物目录>"
 
 产出：`中文版.md`（纯中文）、`中英对照.md`（段落英中交替）、`qa.json`、`先读我.txt`；
 加 `--docx` 会多出两份 Word：`中文版.docx` 与 `中英对照.docx`（公式转 OMML、图片内嵌，可直接编辑）。
+加 `--pdf` 会多出两份 PDF：`中文版.pdf` 与 `中英对照.pdf`（本地 Edge/Chrome 无头打印，不需要联网）。
 Word 里连续多图会并排成表格，半栏单图放大到页宽，通栏图保持原比例。
-事后想补，用 `paper2zh.cmd export --workdir "<产物目录>"`，不必重新质检。
+事后想补，用 `paper2zh.cmd export --workdir "<产物目录>"` 补 Word，
+或 `paper2zh.cmd export --workdir "<产物目录>" --pdf` 补 PDF，不必重新质检。
 
 **屏幕输出可能乱码**（IDE / 工具进程捕获时常见）：以 `<产物目录>\run.log` 为准，
 或者用机器可读出口：
@@ -356,13 +359,14 @@ paper2zh.cmd finish --workdir "<产物目录>" --out "<产物目录>\finish.json
 
 ### 4.6 收尾汇报
 
-必须包含三件事：**耗时、页数、质检结论**；再**问一句要不要 Word**：
+必须包含三件事：**耗时、页数、质检结论**；再**问一句要不要 Word / PDF**：
 
-> 需要的话我顺手导出 Word（中文版 / 中英对照），不需要就这样。
+> 需要的话我顺手导出 Word 或 PDF（中文版 / 中英对照），不需要就这样。
 
-- 用户说要，就跑 `paper2zh.cmd export --workdir "<产物目录>"`（约 1 秒，不重新翻译）；
-- 用户一开始就说了要 Word，或者明确说不要，就不要再问；
-- 默认不生成 Word，避免产物目录里多出用不到的两三 MB。
+- 用户说要 Word，就跑 `paper2zh.cmd export --workdir "<产物目录>"`（约 1 秒，不重新翻译）；
+- 用户说要 PDF，就跑 `paper2zh.cmd export --workdir "<产物目录>" --pdf`（需要本机 Edge/Chrome）；
+- 用户一开始就说了要 Word / PDF，或者明确说不要，就不要再问；
+- 默认不生成 Word / PDF，避免产物目录里多出用不到的文件。
 
 例如：
 

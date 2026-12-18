@@ -348,6 +348,15 @@ def finish(args) -> int:
     renamed = merge.rename_outputs(workdir)
     if renamed:
         paths.say("[合并] 输出文件：" + "、".join(renamed))
+    pdf_files: list[Path] = []
+    if getattr(args, "pdf", False):
+        import pdf_export
+        try:
+            pdf_files = pdf_export.export_pdfs(workdir)
+            paths.say("[导出] PDF：" + "、".join(path.name for path in pdf_files))
+        except Exception as exc:
+            paths.fail(paths.EXIT_EXPORT_FAILED, f"PDF 导出失败：{exc}",
+                       "先确认本机已安装 Edge/Chrome，或设置 PAPER2ZH_BROWSER 后重试。")
     if code == 0:
         progress.finish_stage("[质检] 全部通过（无需修改译文）")
     else:
@@ -362,6 +371,8 @@ def finish(args) -> int:
     # 屏幕输出在部分工具环境里会被解码成乱码，所以给一份 UTF-8 的机器可读摘要
     summary = {"ok": code == 0, "exit_code": code, "workdir": str(workdir),
                "qa_json": str(workdir / "qa.json")}
+    if pdf_files:
+        summary["pdf"] = [str(path) for path in pdf_files]
     qa_file = workdir / "qa.json"
     if qa_file.is_file():
         try:
@@ -475,6 +486,7 @@ def main(argv: list[str]) -> int:
     finish_parser.add_argument("--json", action="store_true", help="把结果打成 JSON")
     finish_parser.add_argument("--out", help="把结果写成 UTF-8 JSON 文件")
     finish_parser.add_argument("--docx", action="store_true", help="另外导出两份 Word（中文版 / 中英对照）")
+    finish_parser.add_argument("--pdf", action="store_true", help="另外导出两份 PDF（中文版 / 中英对照）")
 
     status_parser = sub.add_parser("status", help="查看进度")
     status_parser.add_argument("--workdir", required=True)
@@ -484,8 +496,10 @@ def main(argv: list[str]) -> int:
     where_parser = sub.add_parser("where", help="打印安装位置、脚本目录与解释器路径")
     where_parser.add_argument("--json", action="store_true")
 
-    export_parser = sub.add_parser("export", help="把已完成的中文/双语版导出成 Word")
+    export_parser = sub.add_parser("export", help="把已完成的中文/双语版导出成 Word 和/或 PDF")
     export_parser.add_argument("--workdir", required=True)
+    export_parser.add_argument("--docx", action="store_true", help="导出 Word（默认导出 Word）")
+    export_parser.add_argument("--pdf", action="store_true", help="导出 PDF（需要本机 Edge/Chrome）")
     export_parser.add_argument("--json", action="store_true")
     export_parser.add_argument("--out", help="把结果写成 UTF-8 JSON 文件")
 
@@ -552,14 +566,28 @@ def main(argv: list[str]) -> int:
                 paths.say(f"{key:<9} {value}")
         return paths.EXIT_OK
     if args.command == "export":
-        import merge
-        code = merge.main(["merge", "--workdir", args.workdir, "--docx"])
-        if code != 0:
-            return code
-        merge.rename_outputs(Path(args.workdir))
-        paths.say(f"[导出] 完成：{Path(args.workdir) / '中文版.docx'} 与 中英对照.docx")
-        summary = {"ok": True, "workdir": str(args.workdir),
-                   "files": [str(Path(args.workdir) / n) for n in ("中文版.docx", "中英对照.docx")]}
+        workdir = Path(paths.clean_path(args.workdir)).expanduser().resolve()
+        files: list[str] = []
+        code = paths.EXIT_OK
+        want_docx = bool(getattr(args, "docx", False)) or not getattr(args, "pdf", False)
+        if want_docx:
+            import merge
+            code = merge.main(["merge", "--workdir", str(workdir), "--docx"])
+            if code != 0:
+                return code
+            merge.rename_outputs(workdir)
+            files += [str(workdir / n) for n in ("中文版.docx", "中英对照.docx")]
+            paths.say(f"[导出] 完成：{workdir / '中文版.docx'} 与 中英对照.docx")
+        if getattr(args, "pdf", False):
+            import pdf_export
+            try:
+                pdf_files = pdf_export.export_pdfs(workdir)
+            except Exception as exc:
+                paths.fail(paths.EXIT_EXPORT_FAILED, f"PDF 导出失败：{exc}",
+                           "先确认本机已安装 Edge/Chrome，或设置 PAPER2ZH_BROWSER 后重试。")
+            files += [str(path) for path in pdf_files]
+            paths.say("[导出] 完成 PDF：" + "、".join(path.name for path in pdf_files))
+        summary = {"ok": True, "workdir": str(workdir), "files": files}
         if getattr(args, "out", None):
             out = Path(args.out).expanduser()
             out.parent.mkdir(parents=True, exist_ok=True)

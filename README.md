@@ -256,17 +256,22 @@ paper2zh.cmd local --workdir "<产物目录>" --limit 20
 - **质检是脚本判的**：公式数量与逐条 LaTeX、图片路径集合、表格结构、交叉引用、
   正文句子完整性、英文残留率，六项全过才算出稿
 
-## 还能导出 Word
+## 还能导出 Word / PDF
 
-结束时 Agent 会问是否需要导出 Word ，或手动：
+结束时 Agent 会问是否需要导出 Word / PDF，或手动：
 
 ```cmd
-paper2zh.cmd finish --workdir "<产物目录>" --docx     :: 出稿时一起导
-paper2zh.cmd export --workdir "<产物目录>"           :: 事后补导（不重翻、不重检）
+paper2zh.cmd finish --workdir "<产物目录>" --docx   :: 出稿时一起导 Word
+paper2zh.cmd finish --workdir "<产物目录>" --pdf    :: 出稿时一起导 PDF
+paper2zh.cmd export --workdir "<产物目录>"          :: 事后补导 Word（默认）
+paper2zh.cmd export --workdir "<产物目录>" --pdf    :: 事后补导 PDF
 ```
 
-会生成两份：`中文版.docx`（中文版）和 `中英对照.docx`（中英对照）。公式是可编辑的 OMML、
-图片内嵌。Word 里连续的多子图会自动并排成表格，半栏单图放大到页宽，通栏图保持原比例。
+Word 会生成 `中文版.docx` / `中英对照.docx`；PDF 会生成 `中文版.pdf` / `中英对照.pdf`。
+
+- Word：公式是可编辑的 OMML、图片内嵌，多子图会按原排版并排；
+- PDF：本地把 Markdown 转成带 MathML 的 HTML，再用 Windows 自带 Edge/Chrome 无头打印；
+  不需要联网，图片会取当前产物目录里的 `images/`；找不到 Edge 时可用 `PAPER2ZH_BROWSER` 指定浏览器路径。
 
 ## 已知限制
 
