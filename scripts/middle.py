@@ -180,6 +180,107 @@ def normalize_visual_caption_types(raw: dict) -> int:
     return changed
 
 
+def _group_crop_bbox(page, blocks, positions):
+    """多子图组的总裁剪框；包含子图 caption，但排除整图主图注。"""
+    boxes = []
+    main_boxes = []
+    for pos in positions:
+        block = blocks[pos]
+        if getattr(block, "bbox", None):
+            boxes.append(tuple(block.bbox))
+        for item in getattr(block, "content", []) or []:
+            if getattr(item, "type", None) not in {"image_caption", "chart_caption"}:
+                continue
+            bbox = getattr(item, "bbox", None)
+            if not bbox:
+                continue
+            text, _ = build_source(spans_of(item) or [])
+            text = text.strip()
+            if re.match(r"^(?:Fig\.|Figure|图)\s*\d+", text, re.I):
+                main_boxes.append(tuple(bbox))
+                continue
+            if text:
+                boxes.append(tuple(bbox))
+    if not boxes:
+        return None
+    x0 = min(box[0] for box in boxes)
+    y0 = min(box[1] for box in boxes)
+    x1 = max(box[2] for box in boxes)
+    y1 = max(box[3] for box in boxes)
+    # 给字形留一点边；上方若紧邻上一幅主图注，不要把上一行裁进来。
+    x0 = max(0.0, x0 - 0.004)
+    x1 = min(1.0, x1 + 0.004)
+    top = max(0.0, y0 - 0.004)
+    prev_main = [box for box in main_boxes
+                 if box[3] <= y0 + 0.004 and box[3] > y0 - 0.04]
+    if prev_main:
+        top = max(top, max(box[3] for box in prev_main) + 0.001)
+    bottom = min(1.0, y1 + 0.003)
+    next_main = [box for box in main_boxes
+                 if box[1] >= y1 - 0.004 and box[1] < y1 + 0.04]
+    if next_main:
+        bottom = min(bottom, min(box[1] for box in next_main) - 0.001)
+    if bottom <= top:
+        bottom = min(1.0, top + 0.05)
+    return [max(0.0, x0), max(0.0, top), min(1.0, x1), min(1.0, bottom)]
+
+
+def prepare_figure_crops(pdf_path, source_dir, mj) -> dict[str, dict]:
+    """把多子图组从原 PDF 裁成一张大图；失败返回空映射（回退网格）。"""
+    try:
+        import pypdfium2 as pdfium
+    except Exception:
+        return {}
+    try:
+        pdf = pdfium.PdfDocument(str(pdf_path))
+        plan = detect_figure_grids(mj)
+    except Exception:
+        return {}
+    out_dir = Path(source_dir) / "images" / "figures"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    crops: dict[str, dict] = {}
+    for (page_idx, _), entry in plan.items():
+        if not entry.get("html"):
+            continue
+        group = str(entry.get("group", ""))
+        if not group or group in crops:
+            continue
+        try:
+            _, first, last = group.split(":")
+            positions = list(range(int(first), int(last) + 1))
+            page = mj.pages[page_idx]
+            blocks = list(page.blocks or [])
+            bbox = _group_crop_bbox(page, blocks, positions)
+            if not bbox:
+                continue
+            visual = [blocks[pos] for pos in positions
+                      if getattr(blocks[pos], "type", None) in {"image", "chart"}]
+            sources = [str(_image_source(block)) for block in visual
+                       if _image_source(block)]
+            pdf_page = pdf[page_idx]
+            width, height = pdf_page.get_size()
+            pix = pdf_page.render(scale=3.0).to_pil()
+            crop = pix.crop((
+                int(bbox[0] * width * 3.0), int(bbox[1] * height * 3.0),
+                int(bbox[2] * width * 3.0), int(bbox[3] * height * 3.0),
+            ))
+            name = f"page_{page_idx}_{first}_{last}.png"
+            crop.save(out_dir / name)
+            crops[group] = {
+                "crop": f"images/figures/{name}",
+                "sources": sources,
+                "bbox": [round(value, 6) for value in bbox],
+            }
+        except Exception:
+            continue
+    try:
+        (Path(source_dir) / "figure_crops.json").write_text(
+            json.dumps(crops, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError:
+        pass
+    return crops
+
+
 def load_middle(raw_or_path):
     """返回 pydantic MiddleJson；传入 dict 或路径都可以。"""
     from mineru.types import MiddleJson
@@ -632,7 +733,7 @@ def detect_figure_grids(reference, label_reference=None, bilingual_labels=False)
                         if _has_main_caption(following):
                             next_letter = ""
                             break
-                    if next_letter in {"a", ""}:
+                    if next_letter == "" or (next_letter and next_letter <= first_sub):
                         segments.append(run[start:position + 1])
                         start = position + 1
                         continue
@@ -708,8 +809,9 @@ def detect_figure_grids(reference, label_reference=None, bilingual_labels=False)
                         if letter and suffix:
                             captions.setdefault(letter, suffix)
                 html = _grid_html(cells, captions)
-                last_index = max(index for index, _ in segment)
-                group_key = f"{page.page_idx}:{index}:{last_index}"
+                first_index = min(block_pos for block_pos, _ in segment)
+                last_index = max(block_pos for block_pos, _ in segment)
+                group_key = f"{page.page_idx}:{first_index}:{last_index}"
                 for block_index, _ in segment:
                     plan[(page.page_idx, block_index)] = {
                         "html": html if block_index == last_index else "",
@@ -1281,7 +1383,8 @@ def relocate_main_captions(mj) -> int:
 
 
 def prepare_image_layout(mj, *, reference=None, label_reference=None,
-                         bilingual_labels: bool = False, enabled: bool = True):
+                         bilingual_labels: bool = False, enabled: bool = True,
+                         crop_map: dict[str, Any] | None = None):
     """把原文识别出的多子图组套到目标模型上；返回 (renderer, 统计)。
 
     两处坑：
@@ -1298,6 +1401,22 @@ def prepare_image_layout(mj, *, reference=None, label_reference=None,
         label_reference=label_reference, bilingual_labels=bilingual_labels)
     if not plan:
         return renderer, stats
+
+    if crop_map:
+        for entry in plan.values():
+            if not entry.get("html"):
+                continue
+            spec = crop_map.get(entry.get("group"))
+            if not spec:
+                continue
+            src = spec.get("crop") if isinstance(spec, dict) else str(spec)
+            if not src:
+                continue
+            entry["html"] = (
+                '<div style="text-align:center">'
+                f'<img src="{src}" style="width:100%;max-width:min(100%,900px);'
+                'height:auto;object-fit:contain" alt=""></div>'
+            )
 
     by_source: dict[str, str] = {}
     for page_idx, block_index, block in iter_blocks(mj):

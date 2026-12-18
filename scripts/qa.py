@@ -694,6 +694,18 @@ def main(argv: list[str]) -> int:
 
     # ---- 图片
     src_images = image_paths(source_md) - colorbar_image_paths(source_mj)
+    crops_file = source_dir / "figure_crops.json"
+    if crops_file.is_file():
+        try:
+            crop_map = json.loads(crops_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            crop_map = {}
+        for spec in (crop_map or {}).values():
+            if not isinstance(spec, dict):
+                continue
+            src_images -= set(spec.get("sources", []) or [])
+            if spec.get("crop"):
+                src_images.add(str(spec["crop"]))
     zh_images = image_paths(zh_md)
     image_ok = src_images == zh_images
     if not image_ok:

@@ -50,6 +50,30 @@ class MixedCaptionSchemaTest(unittest.TestCase):
         self.assertIn("Cambria Math", plain)
         self.assertIn(">x</span>", plain)
 
+    def test_figure_group_resets_after_main_caption(self):
+        def chart(index, captions):
+            return {"type": "chart", "index": index, "bbox": [0, 0, 1, 1], "content": [
+                {"type": "chart_body", "index": index,
+                 "image_path": f"images/{index}.jpg", "content": ""},
+                *[{"type": "chart_caption", "content": [
+                    {"type": "text", "content": text}]} for text in captions],
+            ]}
+        raw = {
+            "metadata": {"file_suffix": "pdf", "producer": {"name": "mineru",
+                                                               "version": "4.2.2"}},
+            "is_full_document": True,
+            "pages": [{"page_idx": 0, "blocks": [
+                chart(0, ["(a)"]),
+                chart(1, ["(b)", "Fig. 1. first"]),
+                chart(2, []),
+                chart(3, ["(b)", "Fig. 2. second"]),
+            ]}],
+        }
+        mj = middle.load_middle(raw)
+        plan = middle.detect_figure_grids(mj)
+        self.assertEqual(plan[(0, 1)]["group"], "0:0:1")
+        self.assertEqual(plan[(0, 3)]["group"], "0:2:3")
+
     def test_pipe_table_math_is_rendered(self):
         md = "| a | $x$ |\n| --- | --- |\n| b | $\\alpha_{R75}^{r}$ |\n"
         out = middle.render_table_math(md)

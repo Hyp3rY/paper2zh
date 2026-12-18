@@ -553,6 +553,16 @@ def main(argv: list[str]) -> int:
     restored_refs = middle.restore_reference_blocks(zh_mj, reference_for_cleanup)
     if restored_refs:
         paths.say(f"[合并] 参考文献保留原文：{restored_refs} 处")
+    crop_map: dict = {}
+    crop_file = source_dir / "figure_crops.json"
+    if crop_file.is_file():
+        try:
+            crop_map = json.loads(crop_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            crop_map = {}
+    if crop_map:
+        paths.say(f"[合并] 多子图裁剪：{len(crop_map)} 组（使用原排版单图）")
+
     # 单独留一份带译文的标签模型：prepare_image_layout 会把目标模型的图注清掉，
     # 双语版如果复用它，就会没有子图标签。
     label_mj = middle.load_middle(middle_path)
@@ -560,7 +570,7 @@ def main(argv: list[str]) -> int:
     prepared = _safe_layout(
         "多子图排版", middle.prepare_image_layout,
         zh_mj, reference=reference_mj, label_reference=label_mj, enabled=grid_enabled,
-        _notes=layout_notes)
+        crop_map=crop_map, _notes=layout_notes)
     if prepared is None:
         layout_notes.append("多子图排版失败，已跳过")
         zh_renderer, grid_stats = middle.make_image_renderer(), {"groups": 0, "cells": 0}
@@ -592,7 +602,7 @@ def main(argv: list[str]) -> int:
         "双语多子图排版", middle.prepare_image_layout,
         bilingual_mj, reference=middle.load_middle(middle_path),
         label_reference=bilingual_mj, bilingual_labels=True, enabled=grid_enabled,
-        _notes=layout_notes)
+        crop_map=crop_map, _notes=layout_notes)
     if prepared_bi is None:
         layout_notes.append("双语多子图排版失败，已跳过")
         bi_renderer = middle.make_image_renderer()

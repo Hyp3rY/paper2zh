@@ -271,6 +271,10 @@ def prepare(args) -> int:
     headers_merged = middle.merge_grouped_table_headers_file(source_dir / "middle_json.json")
     if headers_merged:
         paths.say(f"[解析] 合并分组表头：{headers_merged} 处")
+    crops = middle.prepare_figure_crops(
+        pdf, source_dir, middle.load_middle(source_dir / "middle_json.json"))
+    if crops:
+        paths.say(f"[解析] 多子图裁剪：{len(crops)} 组（单张原排版图）")
 
     progress.finish_stage(f"[解析] 完成：{pdf.name}")
     progress.set_stage("分块")
