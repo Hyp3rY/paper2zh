@@ -227,54 +227,140 @@ def _group_crop_bbox(page, blocks, positions):
     return [max(0.0, x0), max(0.0, top), min(1.0, x1), min(1.0, bottom)]
 
 
+def _main_caption_anchors(page):
+    """收集一页上的整图主图注：嵌套 caption 和独立文本 caption。"""
+    anchors = []
+    blocks = list(page.blocks or [])
+    for pos, block in enumerate(blocks):
+        kind = getattr(block, "type", None)
+        if kind in {"image", "chart"}:
+            for item in getattr(block, "content", []) or []:
+                if getattr(item, "type", None) not in {"image_caption", "chart_caption"}:
+                    continue
+                text, _ = build_source(spans_of(item) or [])
+                text = text.strip()
+                if re.match(r"^(?:Fig\.|Figure|图)\s*\d+", text, re.I):
+                    bbox = getattr(item, "bbox", None) or getattr(block, "bbox", None)
+                    if bbox:
+                        anchors.append({"top": float(bbox[1]), "bottom": float(bbox[3]),
+                                        "bbox": tuple(bbox), "block": pos})
+        elif kind in {"text", "paragraph_title"}:
+            text, _ = build_source(spans_of(block) or [])
+            text = text.strip()
+            if re.match(r"^(?:Fig\.|Figure|图)\s*\d+", text, re.I):
+                bbox = getattr(block, "bbox", None)
+                if bbox:
+                    anchors.append({"top": float(bbox[1]), "bottom": float(bbox[3]),
+                                    "bbox": tuple(bbox), "block": pos})
+    anchors.sort(key=lambda item: item["top"])
+    return anchors
+
+
+def _caption_visual_group(page, caption, previous_bottom):
+    """主图注上方、同一横向区域的视觉块；未分配且不越到上一幅图。"""
+    blocks = list(page.blocks or [])
+    selected = []
+    caption_box = caption["bbox"]
+    for pos, block in enumerate(blocks):
+        if getattr(block, "type", None) not in {"image", "chart"}:
+            continue
+        bbox = _bbox_of(block)
+        if not bbox:
+            continue
+        if bbox[3] > caption["top"] + 0.004:
+            continue
+        if bbox[1] < previous_bottom - 0.004:
+            continue
+        overlap = min(bbox[2], caption_box[2]) - max(bbox[0], caption_box[0])
+        if overlap <= 0.02:
+            continue
+        selected.append((pos, block))
+    return selected
+
+
 def prepare_figure_crops(pdf_path, source_dir, mj) -> dict[str, dict]:
-    """把多子图组从原 PDF 裁成一张大图；失败返回空映射（回退网格）。"""
+    """按主图注锚点多子图：从最早图块到主图注上沿裁一张原排版图。
+
+    caption 可以嵌套在图片块里，也可以是独立 text 块；不依赖图组网格。
+    找不到 PDF / 裁剪失败时返回空映射，finish 自动回退网格。
+    """
     try:
         import pypdfium2 as pdfium
-    except Exception:
-        return {}
-    try:
         pdf = pdfium.PdfDocument(str(pdf_path))
-        plan = detect_figure_grids(mj)
     except Exception:
+        try:
+            (Path(source_dir) / "figure_crops.json").write_text(
+                json.dumps({}, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
         return {}
     out_dir = Path(source_dir) / "images" / "figures"
     out_dir.mkdir(parents=True, exist_ok=True)
     crops: dict[str, dict] = {}
-    for (page_idx, _), entry in plan.items():
-        if not entry.get("html"):
-            continue
-        group = str(entry.get("group", ""))
-        if not group or group in crops:
-            continue
-        try:
-            _, first, last = group.split(":")
-            positions = list(range(int(first), int(last) + 1))
-            page = mj.pages[page_idx]
+    try:
+        for page in mj.pages:
             blocks = list(page.blocks or [])
-            bbox = _group_crop_bbox(page, blocks, positions)
-            if not bbox:
-                continue
-            visual = [blocks[pos] for pos in positions
-                      if getattr(blocks[pos], "type", None) in {"image", "chart"}]
-            sources = [str(_image_source(block)) for block in visual
-                       if _image_source(block)]
-            pdf_page = pdf[page_idx]
-            width, height = pdf_page.get_size()
-            pix = pdf_page.render(scale=3.0).to_pil()
-            crop = pix.crop((
-                int(bbox[0] * width * 3.0), int(bbox[1] * height * 3.0),
-                int(bbox[2] * width * 3.0), int(bbox[3] * height * 3.0),
-            ))
-            name = f"page_{page_idx}_{first}_{last}.png"
-            crop.save(out_dir / name)
-            crops[group] = {
-                "crop": f"images/figures/{name}",
-                "sources": sources,
-                "bbox": [round(value, 6) for value in bbox],
-            }
+            anchors = _main_caption_anchors(page)
+            used: set[int] = set()
+            previous_bottom = 0.0
+            for caption in anchors:
+                selected = [(pos, block) for pos, block in
+                            _caption_visual_group(page, caption, previous_bottom)
+                            if pos not in used]
+                if len(selected) < 2:
+                    previous_bottom = max(previous_bottom, caption["bottom"])
+                    continue
+                positions = [pos for pos, _ in selected]
+                boxes = []
+                sources = []
+                for pos, block in selected:
+                    boxes.append(tuple(block.bbox))
+                    src = _image_source(block)
+                    if src:
+                        sources.append(str(src))
+                    for item in getattr(block, "content", []) or []:
+                        if getattr(item, "type", None) not in {"image_caption", "chart_caption"}:
+                            continue
+                        text, _ = build_source(spans_of(item) or [])
+                        if getattr(item, "bbox", None) and not re.match(
+                                r"^(?:Fig\.|Figure|图)\s*\d+", text.strip(), re.I):
+                            boxes.append(tuple(item.bbox))
+                caption_box = caption["bbox"]
+                x0 = min([box[0] for box in boxes] + [caption_box[0]]) - 0.004
+                x1 = max([box[2] for box in boxes] + [caption_box[2]]) + 0.004
+                top = max(0.0, min(box[1] for box in boxes) - 0.004)
+                if previous_bottom:
+                    top = max(top, previous_bottom + 0.001)
+                bottom = min(1.0, caption["top"] - 0.001)
+                if bottom <= top:
+                    previous_bottom = max(previous_bottom, caption["bottom"])
+                    continue
+                key = f"{page.page_idx}:{min(positions)}:{max(positions)}"
+                if key in crops:
+                    continue
+                try:
+                    pdf_page = pdf[page.page_idx]
+                    width, height = pdf_page.get_size()
+                    pix = pdf_page.render(scale=3.0).to_pil()
+                    crop = pix.crop((int(x0 * width * 3), int(top * height * 3),
+                                     int(x1 * width * 3), int(bottom * height * 3)))
+                    name = f"page_{page.page_idx}_{min(positions)}_{max(positions)}.png"
+                    crop.save(out_dir / name)
+                    crops[key] = {
+                        "crop": f"images/figures/{name}",
+                        "sources": sorted(set(sources)),
+                        "bbox": [round(x0, 6), round(top, 6),
+                                 round(x1, 6), round(bottom, 6)],
+                    }
+                    used.update(positions)
+                except Exception:
+                    pass
+                previous_bottom = max(previous_bottom, caption["bottom"])
+    finally:
+        try:
+            pdf.close()
         except Exception:
-            continue
+            pass
     try:
         (Path(source_dir) / "figure_crops.json").write_text(
             json.dumps(crops, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -1466,6 +1552,35 @@ def prepare_image_layout(mj, *, reference=None, label_reference=None,
             if not src:
                 continue
             entry["html"] = (
+                '<div style="text-align:center">'
+                f'<img src="{src}" style="width:100%;max-width:min(100%,900px);'
+                'height:auto;object-fit:contain" alt=""></div>'
+            )
+
+    if crop_map:
+        crop_by_source: dict[str, tuple[str, dict]] = {}
+        for group, spec in crop_map.items():
+            if not isinstance(spec, dict):
+                continue
+            for src in spec.get("sources", []) or []:
+                crop_by_source[str(src)] = (str(group), spec)
+        crop_targets: dict[str, list[tuple[int, int]]] = {}
+        for page_idx, block_index, block in iter_blocks(mj):
+            if getattr(block, "type", None) not in {"image", "chart"}:
+                continue
+            src = _image_source(block)
+            if src not in crop_by_source:
+                continue
+            group, _spec = crop_by_source[src]
+            plan[(page_idx, block_index)] = {"html": "", "group": group}
+            crop_targets.setdefault(group, []).append((page_idx, block_index))
+        for group, positions in crop_targets.items():
+            spec = crop_map.get(group, {})
+            src = spec.get("crop") if isinstance(spec, dict) else str(spec)
+            if not src:
+                continue
+            last = max(positions)
+            plan[last]["html"] = (
                 '<div style="text-align:center">'
                 f'<img src="{src}" style="width:100%;max-width:min(100%,900px);'
                 'height:auto;object-fit:contain" alt=""></div>'
