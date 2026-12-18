@@ -594,6 +594,74 @@ def strip_references(md: str) -> str:
     return md
 
 
+def figure_crop_issues(workdir: Path, md: str, source_mj=None) -> list[str]:
+    """确定性检查裁剪图：重复引用、原图残留、文件缺失、区域重叠/漏图。"""
+    path = workdir / "source" / "figure_crops.json"
+    if not path.is_file():
+        return []
+    try:
+        specs = json.loads(path.read_text(encoding="utf-8")) or {}
+    except (OSError, json.JSONDecodeError):
+        return ["figure_crops.json 无法读取"]
+    refs = Counter(match.strip() for match in IMG_RE.findall(md))
+    refs.update(match.strip() for match in IMG_TAG_RE.findall(md))
+    source_boxes: dict[str, tuple[float, float, float, float]] = {}
+    if source_mj is not None:
+        for page in source_mj.pages:
+            for block in page.blocks or []:
+                if getattr(block, "type", None) not in {"image", "chart"}:
+                    continue
+                src = middle._image_source(block)
+                bbox = getattr(block, "bbox", None)
+                if src and isinstance(bbox, (list, tuple)) and len(bbox) == 4:
+                    source_boxes[str(src)] = tuple(float(v) for v in bbox)
+    issues: list[str] = []
+    seen_sources: dict[str, str] = {}
+    crops: list[tuple[str, tuple[float, float, float, float], str]] = []
+    for group, spec in (specs or {}).items():
+        if not isinstance(spec, dict):
+            continue
+        crop = str(spec.get("crop", "") or "")
+        sources = [str(item) for item in spec.get("sources", []) or []]
+        bbox = spec.get("bbox")
+        if not crop:
+            issues.append(f"{group} 没有裁剪图路径")
+            continue
+        if not (workdir / crop).is_file():
+            issues.append(f"{group} 裁剪图文件不存在：{crop}")
+        count = refs.get(crop, 0)
+        if count != 1:
+            issues.append(f"{group} 裁剪图引用次数为 {count}（应为 1）")
+        for src in sources:
+            if refs.get(src, 0):
+                issues.append(f"{group} 原图仍被单独引用：{src}")
+            if src in seen_sources:
+                issues.append(f"{group} 与 {seen_sources[src]} 共用源图：{src}")
+            seen_sources[src] = str(group)
+            if bbox and src in source_boxes and len(bbox) == 4:
+                sb = source_boxes[src]
+                if (sb[0] < bbox[0] - 0.003 or sb[1] < bbox[1] - 0.003
+                        or sb[2] > bbox[2] + 0.003 or sb[3] > bbox[3] + 0.003):
+                    issues.append(f"{group} 裁剪框没有覆盖源图：{src}")
+        if isinstance(bbox, (list, tuple)) and len(bbox) == 4:
+            page_key = str(group).split(":", 1)[0]
+            crops.append((str(group), tuple(float(v) for v in bbox), page_key))
+    for index, (left_group, left, left_page) in enumerate(crops):
+        for right_group, right, right_page in crops[index + 1:]:
+            if left_page != right_page:
+                continue
+            width = min(left[2], right[2]) - max(left[0], right[0])
+            height = min(left[3], right[3]) - max(left[1], right[1])
+            if width <= 0 or height <= 0:
+                continue
+            area = width * height
+            min_area = min((left[2] - left[0]) * (left[3] - left[1]),
+                           (right[2] - right[0]) * (right[3] - right[1]))
+            if min_area and area / min_area > 0.5:
+                issues.append(f"裁剪区域重叠：{left_group} / {right_group}")
+    return issues
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="质检：三道闸门 + 引用 + 语言",
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -712,7 +780,12 @@ def main(argv: list[str]) -> int:
         missing = sorted(src_images - zh_images)
         extra = sorted(zh_images - src_images)
         issues.append(f"图片引用被改：少了 {missing[:5]}，多了 {extra[:5]}")
-    gates["image"] = {"ok": image_ok, "source": len(src_images), "zh": len(zh_images)}
+    crop_issues = figure_crop_issues(workdir, zh_md, source_mj)
+    if crop_issues:
+        image_ok = False
+        issues.extend(f"图片裁剪：{item}" for item in crop_issues)
+    gates["image"] = {"ok": image_ok, "source": len(src_images), "zh": len(zh_images),
+                      "crop_issues": crop_issues}
 
     # ---- 表格
     src_tables = table_signature(source_mj)

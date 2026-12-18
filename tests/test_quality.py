@@ -64,6 +64,25 @@ class ReferenceHeadingTest(unittest.TestCase):
         md = "正文 the result\n\n## 参考\n\n[1] English title and journal\n"
         self.assertEqual(qa.strip_references(md).strip(), "正文 the result")
 
+    def test_crop_issue_detects_duplicate_and_missing(self):
+        import json
+        import tempfile
+        import qa
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "source").mkdir()
+            (root / "images" / "figures").mkdir(parents=True)
+            (root / "images" / "figures" / "x.png").write_bytes(b"x")
+            (root / "source" / "figure_crops.json").write_text(json.dumps({
+                "0:0:1": {"crop": "images/figures/x.png",
+                          "sources": ["images/a.jpg"], "bbox": [0, 0, 1, 1]},
+            }), encoding="utf-8")
+            md = "![x](images/figures/x.png)\n![x](images/figures/x.png)\n" \
+                 "![a](images/a.jpg)\n"
+            issues = qa.figure_crop_issues(root, md)
+            self.assertTrue(any("引用次数为 2" in item for item in issues))
+            self.assertTrue(any("原图仍被单独引用" in item for item in issues))
+
     def test_reference_heading_is_normalized(self):
         import merge
         self.assertEqual(merge.normalize_reference_headings("## 参考", bilingual=False),
