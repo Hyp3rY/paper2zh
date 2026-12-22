@@ -134,7 +134,7 @@ skill 只用通用字段（`name` / `description` / `whenToUse`），不用任�
 
 | 阶段 | 占用 |
 |---|---|
-| 轻包 zip | 12.6 MB |
+| 轻包 zip | 12.7 MB |
 | 轻包解压后 | 约 24 MB |
 | 轻包装完（依赖 + 模型） | **约 2.8 GB**（实测 2.74 GB：依赖 760 MB + 模型 2,022 MB + Python 21 MB） |
 | 完整包 zip | 1.94 GB |
